@@ -1355,6 +1355,7 @@ function goToCourses() {
     if (typeof window.refreshStreakChip === 'function') window.refreshStreakChip();
     if (typeof window.refreshPointsChip === 'function') window.refreshPointsChip();
     if (typeof window.renderPODCard === 'function') window.renderPODCard();
+    if (typeof window.renderPlacementPrompt === 'function') window.renderPlacementPrompt();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     console.log('[goToCourses] done');
   } catch (e) {

@@ -197,6 +197,7 @@
         <button class="nav-link" id="studyToolsBtn" type="button" aria-haspopup="menu" aria-expanded="false">Study Tools ▾</button>
         <div class="nav-menu-items hidden" id="studyToolsMenu" role="menu">
           <button class="nav-menu-item" id="pathNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Learning Path</span></button>
+          <button class="nav-menu-item" id="mathPlacementNavBtn" type="button" role="menuitem"><span class="nmi-label">Math placement test</span></button>
           <button class="nav-menu-item" id="flashcardsNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Flashcards</span></button>
           <button class="nav-menu-item" id="essayNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Essay Grader</span></button>
           <button class="nav-menu-item" id="notebookNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Notebook</span></button>
@@ -1460,6 +1461,7 @@
   </header>
   <div id="studentPendingInvites" class="student-pending-invites"></div>
   <div id="recBox"></div>
+  <div id="mpPromptBox"></div>
   <div id="podBox"></div>
   <div class="section-heading">
     <h2>Your Courses</h2>
@@ -2308,6 +2310,43 @@
   </div>
 </footer>
 
+<!-- Math placement test overlay (placement-math-ui.js; questions and scoring live on the server) -->
+<div class="fc-overlay hidden" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
+  <div class="fc-card-panel mp-panel">
+    <button class="fc-close" id="mpClose" type="button" aria-label="Close (your progress is saved)">✕</button>
+    <div id="mpIntro">
+      <h2 class="fc-title" id="mpTitle">Math placement test</h2>
+      <p class="fc-sub">This decides where you start, so you don't spend time on what you already know and don't skip what you still need.</p>
+      <ul class="mp-facts">
+        <li>About 24 questions, roughly 25 minutes. There's no timer.</li>
+        <li>No calculator needed. Scrap paper helps.</li>
+        <li>Questions get harder or easier depending on your answers, so it's normal to see some you haven't learned yet. Give your best answer, or press "I don't know".</li>
+        <li>You can close it and come back later. Your answers are saved.</li>
+      </ul>
+      <p class="mp-small" id="mpIntroClass"></p>
+      <button class="cta-primary cta-full" id="mpStart" type="button">Start the placement test</button>
+    </div>
+    <div id="mpLoading" class="hidden"><p class="mp-small">Loading…</p></div>
+    <div id="mpQuestion" class="hidden">
+      <div class="mp-top"><span id="mpCount"></span><span id="mpSection" class="mp-section"></span></div>
+      <div class="mp-track" aria-hidden="true"><div class="mp-bar" id="mpBar"></div></div>
+      <div class="mp-stem" id="mpStem"></div>
+      <div id="mpAnswer"></div>
+      <div class="mp-actions mp-q-actions">
+        <button type="button" class="cta-secondary" id="mpSkip">I don't know</button>
+        <button type="button" class="cta-primary" id="mpNext" disabled>Next</button>
+      </div>
+    </div>
+    <div id="mpPause" class="hidden">
+      <h2 class="fc-title">Quick pause</h2>
+      <p class="mp-lead">Looks like you're moving fast. This test sets where you start, so it only helps if it's your real best. Take a breath, or a break if you need one. Your answers are saved.</p>
+      <button type="button" class="cta-primary" id="mpPauseGo">Keep going</button>
+    </div>
+    <div id="mpResult" class="hidden"><div id="mpResultBody"></div></div>
+    <p class="mp-error hidden" id="mpError" role="alert"></p>
+  </div>
+</div>
+
 <!-- Learning path (placement test → custom course) overlay -->
 <div class="fc-overlay hidden" id="plOverlay" role="dialog" aria-modal="true" aria-labelledby="plTitle">
   <div class="fc-card-panel">
@@ -2779,6 +2818,7 @@
 <script src="/shop.js"></script>
 <script src="/referral.js"></script>
 <script src="/placement.js"></script>
+<script src="/placement-math-ui.js"></script>
 <script src="/router.js"></script>
 </body>
 </html>

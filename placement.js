@@ -67,6 +67,12 @@
   // ---------- Placement ----------
   async function startPlacement() {
     hide(el('plError'));
+    // Math now uses the reviewed, server-scored placement test that maps to
+    // real courses and units (placement-math-ui.js). English still uses the
+    // generated test until its own bank is built.
+    if (subject === 'Math' && typeof window.openMathPlacement === 'function') {
+      close(); window.openMathPlacement(); return;
+    }
     if (typeof AI === 'undefined' || !AI.generatePlacementTest) { showErr('The tutor is unavailable right now.'); return; }
     loading('Building your ' + subject + ' placement test… this takes a few seconds.');
     try {

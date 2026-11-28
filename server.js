@@ -25,6 +25,7 @@ const { loadCourses } = require('./curriculum-loader');
 const stripeLib = require('./stripe-lib');
 const shopLib = require('./shop-lib');
 const refLib = require('./referral-lib');
+const mathPlacement = require('./placement-math');
 const billingLib = require('./billing-lib');
 const quizLib = require('./quiz-lib');
 
@@ -1201,10 +1202,22 @@ async function handleDeleteLink(req, res, linkId) {
 }
 
 // ---------- Progress routes ----------
+// The browser syncs only these keys through /api/progress. Everything else in
+// the progress store is written by the server (billing ledger, shop, referral,
+// learning path, placement tests) and must not be readable or writable from
+// the client: a student could otherwise grant themselves shop items or read
+// placement answers mid-test.
+const CLIENT_PROGRESS_KEYS = new Set([
+  'mathcourse_scores_v2', 'mathcourse_profile_v1', 'mathcourse_extra_sections_v1',
+  'mathcourse_extra_cum_v1', 'atrium_theme_v1',
+]);
 async function handleGetAllProgress(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
-  json(res, 200, { progress: await db.getAllProgress(u.id) });
+  const all = (await db.getAllProgress(u.id)) || {};
+  const progress = {};
+  for (const k of Object.keys(all)) if (CLIENT_PROGRESS_KEYS.has(k)) progress[k] = all[k];
+  json(res, 200, { progress });
 }
 
 async function handleSaveProgress(req, res) {
@@ -1212,6 +1225,7 @@ async function handleSaveProgress(req, res) {
   if (!u) return json(res, 401, { error: 'Not signed in.' });
   const body = await readJSON(req);
   if (!body || typeof body.key !== 'string') return json(res, 400, { error: 'Bad payload.' });
+  if (!CLIENT_PROGRESS_KEYS.has(body.key)) return json(res, 403, { error: 'That key is managed by the server.' });
   await db.setProgress(u.id, body.key, body.data);
   json(res, 200, { ok: true });
 }
@@ -2445,6 +2459,63 @@ async function handleSaveLearningPath(req, res) {
   const clean = _sanitizeLearningPath(body);
   await db.setProgress(u.id, LPATH_KEY, clean);
   json(res, 200, { path: clean });
+}
+
+// ---------- Math placement test (fixed, reviewed item bank) ----------
+// Spec: reports/Math and ELA placement test design.md, M1-M11. The session and
+// answer keys live only on the server; the browser gets one question at a time.
+const MPLACE_SESSION_KEY = 'placement_math_session_v1';
+const MPLACE_RESULT_KEY = 'placement_math_v1';
+async function _mplaceGate(req, res) {
+  const u = await currentUser(req);
+  if (!u) { json(res, 401, { error: 'Sign in to take the placement test.' }); return null; }
+  if (ageMissing(u)) { json(res, 403, { error: AGE_FIRST, code: 'age_required' }); return null; }
+  if (consentBlocked(u)) { json(res, 403, { error: 'A parent needs to give consent before you can take the placement test.', code: 'consent_required' }); return null; }
+  return u;
+}
+function _mplaceView(session) {
+  return { progress: mathPlacement.progress(session), item: mathPlacement.nextItem(session, Date.now()) };
+}
+async function handleGetMathPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const saved = (await db.getProgress(u.id, MPLACE_RESULT_KEY)) || {};
+  let session = await db.getProgress(u.id, MPLACE_SESSION_KEY);
+  let active = null;
+  if (session && session.v === mathPlacement.SESSION_VERSION && !session.done) {
+    active = _mplaceView(session); // re-serve the current question (resets its timer)
+    await db.setProgress(u.id, MPLACE_SESSION_KEY, session);
+  }
+  json(res, 200, { active, result: saved.latest || null });
+}
+async function handleStartMathPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const body = (await readJSON(req)) || {};
+  const session = mathPlacement.startSession(typeof body.mathClass === 'string' ? body.mathClass.slice(0, 60) : null, Date.now());
+  const view = _mplaceView(session);
+  await db.setProgress(u.id, MPLACE_SESSION_KEY, session);
+  json(res, 200, { active: view });
+}
+async function handleAnswerMathPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const body = (await readJSON(req)) || {};
+  const session = await db.getProgress(u.id, MPLACE_SESSION_KEY);
+  if (!session || session.v !== mathPlacement.SESSION_VERSION || session.done) return json(res, 409, { error: 'No placement test in progress.' });
+  const answer = (typeof body.answer === 'string' || typeof body.answer === 'number') ? body.answer : '';
+  const out = mathPlacement.answer(session, String(body.id || ''), answer, Date.now());
+  if (!out.ok) return json(res, 409, { error: out.error });
+  if (session.done) {
+    const result = mathPlacement.result(session);
+    const saved = (await db.getProgress(u.id, MPLACE_RESULT_KEY)) || {};
+    const history = Array.isArray(saved.history) ? saved.history.slice(-4) : [];
+    if (saved.latest) history.push({ finishedAt: saved.latest.finishedAt, level: saved.latest.level, course: saved.latest.course });
+    await db.setProgress(u.id, MPLACE_RESULT_KEY, { latest: result, history });
+    await db.setProgress(u.id, MPLACE_SESSION_KEY, null);
+    try { await db.logActivity(u.id, 'placement_math', { level: result.levelName, course: result.courseName, unit: result.unit, low: result.lowConfidence }); } catch (_e) { /* non-fatal */ }
+    return json(res, 200, { done: true, pause: out.pause, result });
+  }
+  const view = _mplaceView(session);
+  await db.setProgress(u.id, MPLACE_SESSION_KEY, session);
+  json(res, 200, { done: false, pause: out.pause, active: view });
 }
 
 // Referral status for the signed-in user. The shareable code IS their public
@@ -3863,6 +3934,9 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/me/shop/equip' && req.method === 'POST') return await handleShopEquip(req, res);
     if (url === '/api/me/referral' && req.method === 'GET') return await handleGetReferral(req, res);
     if (url === '/api/me/learning-path' && req.method === 'GET') return await handleGetLearningPath(req, res);
+    if (url === '/api/placement/math' && req.method === 'GET') return await handleGetMathPlacement(req, res);
+    if (url === '/api/placement/math/start' && req.method === 'POST') return await handleStartMathPlacement(req, res);
+    if (url === '/api/placement/math/answer' && req.method === 'POST') return await handleAnswerMathPlacement(req, res);
     if (url === '/api/me/learning-path' && req.method === 'POST') return await handleSaveLearningPath(req, res);
     if (url.startsWith('/api/school-districts/search') && req.method === 'GET') return await handleSearchSchoolDistricts(req, res);
     if (url === '/api/me/survey' && req.method === 'POST') return await handleSaveSurvey(req, res);

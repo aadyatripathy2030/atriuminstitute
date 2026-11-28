@@ -243,6 +243,14 @@
           when,
         };
 
+      case 'placement_math':
+        return {
+          icon: '',
+          title: meta.low ? 'Took the math placement test (rushed, needs a retake)' : 'Took the math placement test',
+          detail: meta.low ? '' : `Starting point: ${meta.course || ''}${meta.unit ? `, Unit ${meta.unit}` : ''}`,
+          when,
+        };
+
       case 'digest_sent':
         return {
           icon: '',
