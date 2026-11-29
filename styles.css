@@ -8580,3 +8580,9 @@ html.js-reveal .lp-dash .lp-bar-row:nth-child(3) i { transition-delay: 400ms; }
 /* Pro pricing: AI usage note and the AI Usage page allowance line */
 .pricing-usage { margin-top: 6px; font-size: 12px; line-height: 1.5; opacity: .85; }
 .token-allowance { margin: 0 0 18px; padding: 12px 16px; border-radius: 10px; background: var(--surface-2, rgba(0,0,0,.04)); color: var(--text-soft, inherit); font-size: 14px; line-height: 1.55; }
+
+/* Pricing page (/pricing): the home page's cards, copied in by payments.js */
+.pricing-page { max-width: 1000px; }
+.pricing-page .about-hero { max-width: 712px; margin-left: auto; margin-right: auto; }
+.pricing-page .pricing-page-body { padding: 0; background: none; }
+.pricing-page .pricing-page-more { max-width: 720px; margin: 28px auto 48px; padding: 0 16px; text-align: center; color: var(--text-soft); font-size: 14px; }

@@ -3462,7 +3462,19 @@ function finishOnboarding() {
   document.getElementById('askFab').classList.remove('hidden');
   if (typeof window.goHome === 'function') window.goHome();
   else goToCourses();
+  if (resumeCheckoutAfterOnboarding()) return;
   if (!ageOnly) showWelcome(profile);
+}
+
+// A new student who clicked "Start your free month" before signing up gives
+// their age here, so carry on to Stripe Checkout once setup is done.
+function resumeCheckoutAfterOnboarding() {
+  const u = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+  let pending = null;
+  try { pending = sessionStorage.getItem('atrium_pending_checkout'); } catch (_) { /* ignore */ }
+  if (!u || !pending || typeof window.resumePendingCheckout !== 'function') return false;
+  window.resumePendingCheckout(u);
+  return true;
 }
 
 function skipOnboarding() {
@@ -3473,6 +3485,7 @@ function skipOnboarding() {
   document.getElementById('askFab').classList.remove('hidden');
   if (typeof window.goHome === 'function') window.goHome();
   else goToCourses();
+  resumeCheckoutAfterOnboarding();
 }
 
 function showWelcome(profile) {

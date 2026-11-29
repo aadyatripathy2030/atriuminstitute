@@ -173,6 +173,7 @@
       <button class="nav-link" id="aboutAtriumBtn" type="button" aria-haspopup="menu" aria-expanded="false">About Atrium ▾</button>
       <div class="nav-menu-items hidden" id="aboutAtriumMenu" role="menu">
         <button class="nav-menu-item" type="button" role="menuitem" onclick="showWhyAtrium()">Why Atrium</button>
+        <button class="nav-menu-item" type="button" role="menuitem" onclick="showPricing()">Pricing</button>
         <button class="nav-menu-item" type="button" role="menuitem" onclick="showFAQ()">FAQ</button>
         <button class="nav-menu-item" type="button" role="menuitem" onclick="showAbout()">About us</button>
       </div>
@@ -518,15 +519,15 @@
       </div>
 
       <div class="pricing-card pricing-card-pro">
-        <div class="pricing-badge pricing-badge-pro" id="pricingBadgePro">Pro · 14-day free trial</div>
+        <div class="pricing-badge pricing-badge-pro" id="pricingBadgePro" data-pro="badge">Pro · 14-day free trial</div>
 
         <div class="pricing-toggle" role="tablist" aria-label="Billing period">
           <button type="button" class="pricing-toggle-btn active" data-plan="monthly" role="tab" aria-selected="true">Monthly</button>
           <button type="button" class="pricing-toggle-btn" data-plan="yearly" role="tab" aria-selected="false">Yearly <span class="pricing-save">Save 44%</span></button>
         </div>
 
-        <div class="pricing-amount" id="pricingAmount">$30<span>/month</span></div>
-        <div class="pricing-trial" id="pricingTrial">Billed monthly · cancel anytime · 14-day free trial</div>
+        <div class="pricing-amount" id="pricingAmount" data-pro="amount">$30<span>/month</span></div>
+        <div class="pricing-trial" id="pricingTrial" data-pro="trial">Billed monthly · cancel anytime · 14-day free trial</div>
 
         <ul class="pricing-list">
           <li>✓ Everything in Free, plus:</li>
@@ -537,8 +538,8 @@
           <li><strong>$4 of AI use included</strong> every month</li>
         </ul>
 
-        <button class="cta-primary cta-full" id="pricingSubscribeBtn" onclick="startProCheckout()">Start 14-day free trial →</button>
-        <div class="pricing-fine" id="pricingFine">Card required. After the trial: $30/month or $199.99/year, plus tax where it applies. Cancel anytime before the trial ends and you pay nothing.</div>
+        <button type="button" class="cta-primary cta-full" id="pricingSubscribeBtn" data-pro="cta">Start 14-day free trial →</button>
+        <div class="pricing-fine" id="pricingFine" data-pro="fine">Card required. After the trial: $30/month or $199.99/year, plus tax where it applies. Cancel anytime before the trial ends and you pay nothing.</div>
         <div class="pricing-fine pricing-usage">AI use beyond the included $4 a month is billed at cost the next month, up to $20 extra. At that limit AI features pause until the 1st, so there are no surprise bills. Students under 18: ask a parent to check out.</div>
       </div>
 
@@ -2323,6 +2324,18 @@
 </div>
 
 <!-- About page -->
+<!-- Pricing page (/pricing). payments.js copies the pricing cards from the
+     home page into #pricingPageMount, so both always match. -->
+<div id="pricingPage" class="about-page pricing-page hidden">
+  <button class="back-btn" id="pricingPageBack" type="button">← Back</button>
+  <header class="about-hero">
+    <h1>Atrium <em>Pro</em></h1>
+    <p class="about-tagline">Every course is free. Pro adds Max and the other AI features.</p>
+  </header>
+  <div class="landing-pricing pricing-page-body" id="pricingPageMount"></div>
+  <p class="pricing-page-more">Questions about billing, AI use or cancelling? See <a href="/faq" onclick="showFAQ(); return false;">the FAQ</a> or section 7 of the <a href="/terms" onclick="showTerms(); return false;">Terms</a>.</p>
+</div>
+
 <div id="about" class="about-page hidden">
   <button class="back-btn" onclick="goToCourses()">← Back to courses</button>
   <header class="about-hero">

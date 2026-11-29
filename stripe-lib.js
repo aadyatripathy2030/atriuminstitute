@@ -117,7 +117,7 @@ async function createCheckoutSession(user, db, plan, opts) {
     },
     allow_promotion_codes: true,
     success_url: `${SITE_URL}/?upgrade=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${SITE_URL}/?upgrade=cancelled`,
+    cancel_url: `${SITE_URL}/pricing?upgrade=cancelled`,
     client_reference_id: user.id,
     metadata: { atrium_user_id: user.id, plan },
   });

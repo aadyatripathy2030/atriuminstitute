@@ -26,18 +26,21 @@
   let summerMode = false;
 
   function el(id) { return document.getElementById(id); }
+  // The Pro card appears twice (home page and /pricing); its parts are
+  // marked data-pro="amount|trial|fine|badge|cta".
+  function pro(part) { return document.querySelectorAll('[data-pro="' + part + '"]'); }
+  const PENDING_KEY = 'atrium_pending_checkout';
 
   // ---- Pricing card toggle ----
   function syncPricingCard() {
-    const amount = el('pricingAmount');
-    const trial = el('pricingTrial');
     const p = PRICES[selectedPlanCard];
-    if (amount) amount.innerHTML = summerMode
-      ? `<s class="price-was">${p.label}<span>${p.sub}</span></s> <em class="price-now">Free</em>`
-      : `${p.label}<span>${p.sub}</span>`;
-    if (trial) trial.textContent = (summerMode ? SUMMER : PRICES)[selectedPlanCard].trial;
-    const fine = el('pricingFine');
-    if (fine && summerMode) fine.textContent = SUMMER[selectedPlanCard].fine;
+    pro('amount').forEach(n => {
+      n.innerHTML = summerMode
+        ? `<s class="price-was">${p.label}<span>${p.sub}</span></s> <em class="price-now">Free</em>`
+        : `${p.label}<span>${p.sub}</span>`;
+    });
+    pro('trial').forEach(n => { n.textContent = (summerMode ? SUMMER : PRICES)[selectedPlanCard].trial; });
+    if (summerMode) pro('fine').forEach(n => { n.textContent = SUMMER[selectedPlanCard].fine; });
     document.querySelectorAll('.pricing-toggle-btn[data-plan]').forEach(b => {
       const active = b.dataset.plan === selectedPlanCard;
       b.classList.toggle('active', active);
@@ -76,14 +79,29 @@
   window.closeUpgradeModal = closeUpgradeModal;
 
   // ---- Subscription flow ----
+  // Every "Start your free month" / "Start free trial" button lands here.
+  // Signed out: remember the plan, sign up or in, and auth.js calls
+  // resumePendingCheckout() afterwards to carry on to Stripe.
+  // Already subscribed: open Billing instead of a second checkout.
   async function startCheckout(plan) {
+    if (summerMode) { if (typeof openAuth === 'function') openAuth('signup'); return; }
     const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
     if (!user) {
-      // Not signed in — bounce through the auth gate first, then they can
-      // come back and click subscribe.
+      try { sessionStorage.setItem(PENDING_KEY, plan === 'yearly' ? 'yearly' : 'monthly'); } catch (_) { /* no storage: they click again after signing in */ }
       if (typeof openAuth === 'function') openAuth('signup');
       return;
     }
+    if (user.subscription_status === 'active' || user.subscription_status === 'trialing') {
+      openBillingPortal();
+      return;
+    }
+    await goToCheckout(plan);
+  }
+
+  // Returns true once the browser is on its way to Stripe.
+  async function goToCheckout(plan) {
+    pro('cta').forEach(b => { b.disabled = true; });
+    const sub = el('upgradeSubscribeBtn'); if (sub) sub.disabled = true;
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
@@ -92,12 +110,31 @@
         body: JSON.stringify({ plan }),
       });
       const data = await res.json();
+      if (res.status === 409 && data.code === 'already_pro') { openBillingPortal(); return true; }
       if (!res.ok || !data.url) throw new Error(data.error || 'Could not start checkout');
       window.location.href = data.url;
+      return true;
     } catch (e) {
       alert(e.message || 'Could not start checkout');
+      return false;
+    } finally {
+      pro('cta').forEach(b => { b.disabled = false; });
+      if (sub) sub.disabled = false;
     }
   }
+
+  // Called by auth.js right after sign-in. Students under 13 have already
+  // passed the parent-consent gate by this point.
+  window.resumePendingCheckout = async function (user) {
+    let plan = null;
+    try { plan = sessionStorage.getItem(PENDING_KEY); } catch (_) { /* ignore */ }
+    if (!plan || !user) return false;
+    if (user.role === 'student' && user.age == null) return false; // age screen first; keep the plan for later
+    try { sessionStorage.removeItem(PENDING_KEY); } catch (_) { /* ignore */ }
+    if (user.role !== 'student' || summerMode) return false;
+    if (user.subscription_status === 'active' || user.subscription_status === 'trialing') return false;
+    return goToCheckout(plan);
+  };
 
   async function openBillingPortal() {
     try {
@@ -162,21 +199,15 @@
       if (cfg && cfg.paywall_active === true && cfg.trial_days >= 30) applyLaunchOffer();
       if (cfg && cfg.paywall_active === false) {
         summerMode = true;
-        const section = document.querySelector('.landing-pricing');
-        if (section) section.classList.add('is-summer');
+        document.querySelectorAll('.landing-pricing').forEach(n => n.classList.add('is-summer'));
         document.querySelectorAll('.pricing-usage').forEach(n => { n.hidden = true; });
 
-        const badge = document.querySelector('.pricing-badge-pro');
-        if (badge) badge.textContent = 'Pro · free for now';
+        pro('badge').forEach(b => { b.textContent = 'Pro · free for now'; });
 
         const sub = document.querySelector('.landing-pricing .landing-section-sub');
         if (sub) sub.textContent = 'Pro is free for every student right now. No card, no trial to cancel.';
 
-        const cta = el('pricingSubscribeBtn');
-        if (cta) {
-          cta.textContent = 'Get Pro free →';
-          cta.onclick = function () { if (typeof openAuth === 'function') openAuth('signup'); };
-        }
+        pro('cta').forEach(b => { b.textContent = 'Get Pro free →'; });
 
         syncPricingCard();
         // Override requirePro so any feature-gate caller just passes through.
@@ -194,29 +225,50 @@
     PRICES.yearly.trial = 'Just $16.67/month, billed annually · save 44% · first month free until Dec 31';
     PRICES.monthly.fine = 'After your free month: $30/month. Cancel anytime.';
     PRICES.yearly.fine = 'After your free month: $199.99/year (≈$16.67/mo). Cancel anytime.';
-    const badge = document.querySelector('.pricing-badge-pro');
-    if (badge) badge.textContent = 'Pro · first month free';
+    pro('badge').forEach(b => { b.textContent = 'Pro · first month free'; });
     const sub = el('upgradeSub');
     if (sub) sub.textContent = 'Max the AI tutor and the other AI features are part of Pro. Start before Dec 31 and your first month is free.';
-    ['pricingSubscribeBtn', 'upgradeSubscribeBtn'].forEach(id => { const b = el(id); if (b) b.textContent = 'Start your free month →'; });
-    const fine = el('pricingFine');
-    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $199.99/year, plus tax where it applies. Cancel before the free month ends and you pay nothing.';
+    pro('cta').forEach(b => { b.textContent = 'Start your free month →'; });
+    const up = el('upgradeSubscribeBtn'); if (up) up.textContent = 'Start your free month →';
+    pro('fine').forEach(n => { n.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $199.99/year, plus tax where it applies. Cancel before the free month ends and you pay nothing.'; });
     syncPricingCard();
     syncUpgradeModal();
   }
 
+  // Copy the home page's pricing cards onto /pricing (ids dropped, scroll
+  // animation hooks dropped so the copy is visible at once).
+  function buildPricingPage() {
+    const src = document.querySelector('#landing .pricing-grid');
+    const mount = el('pricingPageMount');
+    if (!src || !mount || mount.firstChild) return;
+    const copy = src.cloneNode(true);
+    [copy].concat(Array.from(copy.querySelectorAll('*'))).forEach(n => {
+      n.removeAttribute('id');
+      n.removeAttribute('data-stagger');
+      n.removeAttribute('data-anim');
+      n.removeAttribute('data-step');
+      n.classList.remove('reveal');
+      if (n.style) { n.style.removeProperty('--i'); n.style.removeProperty('--step'); }
+    });
+    mount.appendChild(copy);
+  }
+
   function init() {
+    buildPricingPage();
     applyPaywallVisibility();
     syncPricingCard();
     syncUpgradeModal();
 
-    // Pricing-card toggle clicks
-    document.querySelectorAll('.pricing-toggle-btn[data-plan]').forEach(b => {
-      b.addEventListener('click', () => {
-        selectedPlanCard = b.dataset.plan === 'yearly' ? 'yearly' : 'monthly';
-        syncPricingCard();
-      });
+    // Pricing-card toggles and Pro buttons, on both copies of the card.
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('.pricing-toggle-btn[data-plan], [data-pro="cta"]');
+      if (!t) return;
+      if (t.matches('[data-pro="cta"]')) { startCheckout(selectedPlanCard); return; }
+      selectedPlanCard = t.dataset.plan === 'yearly' ? 'yearly' : 'monthly';
+      syncPricingCard();
     });
+    const back = el('pricingPageBack');
+    if (back) back.addEventListener('click', () => { if (typeof window.goHome === 'function') window.goHome(); });
 
     // Upgrade-modal toggle clicks
     document.querySelectorAll('.pricing-toggle-btn[data-plan-modal]').forEach(b => {
@@ -278,18 +330,14 @@
     handleReturnFromStripe();
   }
 
-  // Signed-in users are routed straight into the app and never pass the
-  // landing page, so the "Pricing" item in the My Details menu brings the
-  // landing back and jumps to the pricing card.
+  // The Pricing page (/pricing, and "Pricing" in the My Details menu).
   window.showPricing = function () {
     if (typeof window.hideAllTopLevel === 'function') window.hideAllTopLevel();
-    const landing = el('landing');
-    if (landing) landing.classList.remove('hidden');
-    const section = document.querySelector('.landing-pricing');
-    if (!section) return;
-    // Wait a frame: the section has just been unhidden, so its offset isn't
-    // measurable yet on the same tick.
-    requestAnimationFrame(() => section.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    buildPricingPage();
+    const page = el('pricingPage');
+    if (page) page.classList.remove('hidden');
+    window.scrollTo(0, 0);
+    return true;
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

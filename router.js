@@ -36,6 +36,7 @@
     { path: '/activity',          view: 'activityPage',           open: 'openActivity',        auth: true,  title: 'Activity' },
     { path: '/usage',             view: 'tokenUsagePage',         open: 'openTokenUsage',      auth: true,  title: 'Usage' },
     { path: '/favorites',         view: 'favoritesPage',          open: 'openFavorites',       auth: true,  title: 'Favorites' },
+    { path: '/pricing',           view: 'pricingPage',            open: 'showPricing',         auth: false, title: 'Pricing' },
     { path: '/study-tools',       view: 'studyToolsPage',         open: 'openStudyTools',      auth: true,  title: 'Study tools' },
     { path: '/achievements',      view: 'achievementsPage',       open: 'openAchievements',    auth: true,  title: 'Achievements' },
     { path: '/leaderboard',       view: 'leaderboardPage',        open: 'openLeaderboard',     auth: true,  title: 'Leaderboard' },
@@ -69,7 +70,7 @@
   ].concat(PAGES.map(p => p.view), TOOLS.map(t => t.view));
 
   // What's open, recorded by the wrapped openers below.
-  const st = { book: null, lesson: null, study: null, quiz: null, pricing: false };
+  const st = { book: null, lesson: null, study: null, quiz: null };
 
   const initialPath = normalize(window.location.pathname);
   const initialSearch = window.location.search;
@@ -175,7 +176,7 @@
       return window.__atriumAuthMode === 'signup'
         ? { path: '/sign-up', title: 'Sign up' } : { path: '/sign-in', title: 'Sign in' };
     }
-    if (vis('landing')) return st.pricing ? { path: '/pricing', title: 'Pricing' } : { path: '/', title: null };
+    if (vis('landing')) return { path: '/', title: null };
     return null; // onboarding, the consent gate: no address of their own
   }
 
@@ -189,7 +190,6 @@
   function sync(replace) {
     if (!ready || restoring) return;
     if (!vis('detail')) st.quiz = null;
-    if (!vis('landing')) st.pricing = false;
     if (pending && signedIn() && vis('courses-home')) {
       // Just signed in after asking for a members-only page: open it now.
       const want = pending; pending = null;
@@ -307,7 +307,6 @@
       window.scrollTo(0, 0);
       return true;
     }
-    if (path === '/pricing') return call('showPricing');
     if (path === '/sign-in' || path === '/sign-up') {
       if (signedIn()) return false;
       return call('openAuth', path === '/sign-up' ? 'signup' : 'signin');
@@ -406,7 +405,6 @@
     });
     wrap('startQuiz', a => { st.quiz = { bookId: a[0], sIdx: a[1] }; });
     wrap('startCumulative', a => { st.quiz = { bookId: a[0], sIdx: 'cum' }; });
-    wrap('showPricing', () => { st.pricing = true; });
   }
 
   function watch() {

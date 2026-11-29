@@ -3596,6 +3596,13 @@ async function handleStripeCheckout(req, res) {
   if (!stripeLib.isConfigured()) return json(res, 503, { error: 'Stripe is not configured on the server.' });
   const body = await readJSON(req);
   const plan = (body && body.plan === 'yearly') ? 'yearly' : 'monthly';
+  // Already subscribed: a second checkout would start a second subscription.
+  if (stripeLib.isActiveStatus(u.subscription_status)) {
+    return json(res, 409, { error: 'You already have Pro. Use Billing to change or cancel your plan.', code: 'already_pro' });
+  }
+  if (u.role === 'parent') {
+    return json(res, 400, { error: 'Pro is bought on the student\'s account, so it unlocks Max for them. Sign in as the student (or have them sign in) to start it.', code: 'student_only' });
+  }
   try {
     // Apply referral perks (referee's free first month + any earned reward
     // months) as extra trial days. Redemption is marked on the webhook once the

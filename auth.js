@@ -87,7 +87,7 @@
     'about', 'whyAtrium', 'faq', 'contact', 'privacy', 'terms', 'aiSafety',
     'parentHome', 'parentStudentDetail',
     'profilePage', 'activityPage', 'tokenUsagePage', 'adminPage',
-    'curriculumPage', 'favoritesPage', 'studyToolsPage', 'achievementsPage', 'leaderboardPage',
+    'curriculumPage', 'favoritesPage', 'studyToolsPage', 'pricingPage', 'achievementsPage', 'leaderboardPage',
     'photoAtriumScannerPage', 'photoAtriumResultPage', 'photoAtriumListPage',
   ];
   function hideAllTopLevel() {
@@ -933,6 +933,9 @@
       showConsentGate(user);
       return;
     }
+    // Clicked "Start your free month" while signed out: go on to Stripe
+    // Checkout now that they're signed in (payments.js).
+    if (typeof window.resumePendingCheckout === 'function' && await window.resumePendingCheckout(user)) return;
     // Pull server-side progress BEFORE deciding whether to onboard. Otherwise
     // a returning user on a new device would get re-onboarded because their
     // profile only lives in the other device's localStorage.
