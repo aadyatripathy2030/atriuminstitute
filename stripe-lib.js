@@ -25,8 +25,8 @@ const SITE_URL = (process.env.SITE_URL || 'https://atriuminstitute.onrender.com'
 const PAYWALL_DISABLED = (process.env.PAYWALL_DISABLED || '1') !== '0';
 
 // Stripe Tax: on unless STRIPE_AUTOMATIC_TAX=0. Needs Stripe Tax set up in
-// the Dashboard (head office address, default tax code and behavior, and at
-// least one registration), or Checkout will refuse to open.
+// the Dashboard (at least a head office address, or Checkout refuses to
+// open). Tax is only collected where a registration has been added.
 const AUTOMATIC_TAX = (process.env.STRIPE_AUTOMATIC_TAX || '1') !== '0';
 
 const TRIAL_DAYS = 14;
