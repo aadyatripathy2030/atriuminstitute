@@ -4,10 +4,10 @@
 (function () {
   const PRICES = {
     monthly: { label: '$30', sub: '/month',
-               trial: 'Billed monthly · cancel anytime · 3-day free trial',
+               trial: 'Billed monthly · cancel anytime · 14-day free trial',
                fine:  'After trial: $30/month. Cancel anytime.' },
     yearly:  { label: '$300', sub: '/year',
-               trial: 'Just $25/month, billed annually · save $60 · cancel anytime · 3-day free trial',
+               trial: 'Just $25/month, billed annually · save $60 · cancel anytime · 14-day free trial',
                fine:  'After trial: $300/year — that\'s $25/month. Cancel anytime.' },
   };
 
@@ -123,18 +123,26 @@
     if (params.get('upgrade') === 'success') {
       // Strip query params from URL for cleanliness
       history.replaceState(null, '', window.location.pathname);
-      // Refresh /me so the rest of the app knows we're Pro now.
-      fetch('/api/auth/me', { credentials: 'same-origin' })
-        .then(r => r.ok ? r.json() : null)
-        .then(() => {
-          const t = document.createElement('div');
-          t.className = 'welcome-toast show';
-          t.innerHTML = '<strong>Welcome to Atrium Pro!</strong> Max and all premium features are unlocked.';
-          document.body.appendChild(t);
-          setTimeout(() => t.remove(), 5000);
-          // Forces any code reading currentUser to repull on next interaction;
-          // the user object cached in auth.js will refresh on next /me call.
-        }).catch(() => {});
+      // Stripe's webhook can land a moment after the redirect, so check /me
+      // a few times until the subscription shows up, then push the fresh user
+      // into auth.js so Pro features and the Billing menu item unlock.
+      const t = document.createElement('div');
+      t.className = 'welcome-toast show';
+      t.innerHTML = '<strong>Welcome to Atrium Pro!</strong> Max and the AI features are unlocked.';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 5000);
+      let tries = 0;
+      const poll = () => {
+        tries++;
+        fetch('/api/auth/me', { credentials: 'same-origin' })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            const u = d && d.user;
+            if (u && typeof window.setCurrentUser === 'function') window.setCurrentUser(u);
+            if (!(u && u.is_pro) && tries < 8) setTimeout(poll, 1500);
+          }).catch(() => { if (tries < 8) setTimeout(poll, 1500); });
+      };
+      poll();
     } else if (params.get('upgrade') === 'cancelled') {
       history.replaceState(null, '', window.location.pathname);
     } else if (params.get('from') === 'portal') {
@@ -151,10 +159,12 @@
     try {
       const r = await fetch('/api/config', { credentials: 'same-origin' });
       const cfg = await r.json();
+      if (cfg && cfg.paywall_active === true && cfg.trial_days >= 30) applyLaunchOffer();
       if (cfg && cfg.paywall_active === false) {
         summerMode = true;
         const section = document.querySelector('.landing-pricing');
         if (section) section.classList.add('is-summer');
+        document.querySelectorAll('.pricing-usage').forEach(n => { n.hidden = true; });
 
         const badge = document.querySelector('.pricing-badge-pro');
         if (badge) badge.textContent = 'Pro · free for now';
@@ -175,6 +185,24 @@
         window.openUpgradeModal = function () { /* paywall disabled */ };
       }
     } catch (_) { /* leave UI as-is */ }
+  }
+
+  // Launch offer: until New Year's, Pro starts with a free month instead of
+  // the 14-day trial (the server decides the real trial length at checkout).
+  function applyLaunchOffer() {
+    PRICES.monthly.trial = 'Billed monthly · cancel anytime · first month free until Dec 31';
+    PRICES.yearly.trial = 'Just $25/month, billed annually · save $60 · first month free until Dec 31';
+    PRICES.monthly.fine = 'After your free month: $30/month. Cancel anytime.';
+    PRICES.yearly.fine = 'After your free month: $300/year (≈$25/mo). Cancel anytime.';
+    const badge = document.querySelector('.pricing-badge-pro');
+    if (badge) badge.textContent = 'Pro · first month free';
+    const sub = el('upgradeSub');
+    if (sub) sub.textContent = 'Max the AI tutor and the other AI features are part of Pro. Start before Dec 31 and your first month is free.';
+    ['pricingSubscribeBtn', 'upgradeSubscribeBtn'].forEach(id => { const b = el(id); if (b) b.textContent = 'Start your free month →'; });
+    const fine = el('pricingFine');
+    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $300/year. Cancel before the free month ends and you pay nothing.';
+    syncPricingCard();
+    syncUpgradeModal();
   }
 
   function init() {

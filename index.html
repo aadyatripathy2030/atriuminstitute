@@ -233,6 +233,7 @@
           <button class="nav-menu-item" id="profileNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Profile</span></button>
           <button class="nav-menu-item" id="tokenUsageNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">AI Usage</span></button>
           <button class="nav-menu-item" id="pricingNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Pricing</span></button>
+          <button class="nav-menu-item hidden" id="billingNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Billing</span></button>
           <button class="nav-menu-item hidden" id="adminNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Admin</span></button>
           <div class="nav-menu-divider" aria-hidden="true"></div>
           <div class="nav-menu-footer">
@@ -499,7 +500,7 @@
   <!-- 9. Pricing (payments.js switches this card to "free for now" while the paywall is off) -->
   <section class="landing-pricing lp-pricing" aria-labelledby="lpPriceTitle">
     <h2 class="landing-h2 lp-h2 reveal" id="lpPriceTitle">Pricing</h2>
-    <p class="landing-section-sub lp-sub reveal">Every course is free to start. Pro adds Max and the extra study tools.</p>
+    <p class="landing-section-sub lp-sub reveal">Every course is free to start. Pro adds Max and the other AI features.</p>
     <div class="pricing-grid" data-stagger="up" data-step="120">
 
       <div class="pricing-card pricing-card-free">
@@ -517,7 +518,7 @@
       </div>
 
       <div class="pricing-card pricing-card-pro">
-        <div class="pricing-badge pricing-badge-pro">Pro · 3-day free trial</div>
+        <div class="pricing-badge pricing-badge-pro" id="pricingBadgePro">Pro · 14-day free trial</div>
 
         <div class="pricing-toggle" role="tablist" aria-label="Billing period">
           <button type="button" class="pricing-toggle-btn active" data-plan="monthly" role="tab" aria-selected="true">Monthly</button>
@@ -525,19 +526,20 @@
         </div>
 
         <div class="pricing-amount" id="pricingAmount">$30<span>/month</span></div>
-        <div class="pricing-trial" id="pricingTrial">Billed monthly · cancel anytime · 3-day free trial</div>
+        <div class="pricing-trial" id="pricingTrial">Billed monthly · cancel anytime · 14-day free trial</div>
 
         <ul class="pricing-list">
           <li>✓ Everything in Free, plus:</li>
-          <li><strong>Max</strong>, the AI tutor: chat and guided lessons</li>
-          <li><strong>Unlimited</strong> quizzes and tests</li>
-          <li>Study tools: Pomodoro timer, active recall, spaced review</li>
-          <li>Final Exams for every course</li>
-          <li>Walk-throughs after every missed quiz answer</li>
+          <li><strong>Max</strong>, the AI tutor: chat and step-by-step hints</li>
+          <li>Walk-throughs of the quiz answers you missed</li>
+          <li>Snap &amp; Solve: photograph a problem, get a worked solution</li>
+          <li>AI flashcard decks and personal study plans</li>
+          <li><strong>$4 of AI use included</strong> every month</li>
         </ul>
 
-        <button class="cta-primary cta-full" id="pricingSubscribeBtn" onclick="startProCheckout()">Start 3-day free trial →</button>
-        <div class="pricing-fine" id="pricingFine">After the trial: $30/month or $300/year. Cancel anytime, instantly.</div>
+        <button class="cta-primary cta-full" id="pricingSubscribeBtn" onclick="startProCheckout()">Start 14-day free trial →</button>
+        <div class="pricing-fine" id="pricingFine">Card required. After the trial: $30/month or $300/year. Cancel anytime before the trial ends and you pay nothing.</div>
+        <div class="pricing-fine pricing-usage">AI use beyond the included $4 a month is billed at cost the next month, up to $20 extra. At that limit AI features pause until the 1st, so there are no surprise bills. Students under 18: ask a parent to check out.</div>
       </div>
 
     </div>
@@ -1413,6 +1415,8 @@
     <p class="activity-sub">Your Claude API usage and what it cost — only you can see this.</p>
   </header>
 
+  <p class="token-allowance hidden" id="tokAllowance"></p>
+
   <section class="token-cards" id="tokenCards">
     <div class="token-card"><div class="token-card-label">Today</div><div class="token-card-value" id="tokTodayCost">—</div><div class="token-card-sub" id="tokTodayCalls"></div></div>
     <div class="token-card"><div class="token-card-label">This month</div><div class="token-card-value" id="tokMonthCost">—</div><div class="token-card-sub" id="tokMonthCalls"></div></div>
@@ -1815,10 +1819,10 @@
   <header class="info-hero">
     <div class="about-mark">∑</div>
     <h1>Terms of <em>Use</em></h1>
-    <p class="about-tagline">Last updated: November 25, 2026</p>
+    <p class="about-tagline">Last updated: November 29, 2026</p>
   </header>
   <div class="about-body info-long">
-    <p class="info-tldr"><strong>The short version:</strong> Atrium Institute is a free study tool for middle- and high-school students. Use it to learn. Don't abuse it. If you are under 18, please read these terms with a parent or guardian. If you are under 13, your parent must consent through our in-product parent linking flow before you can use the Service. The AI tutor "Max" is a study companion, not a textbook — always verify important answers with your teacher or an authoritative source.</p>
+    <p class="info-tldr"><strong>The short version:</strong> Atrium Institute is a study tool for middle- and high-school students. The core is free; Pro is an optional paid plan (section 7). Use it to learn. Don't abuse it. If you are under 18, please read these terms with a parent or guardian. If you are under 13, your parent must consent through our in-product parent linking flow before you can use the Service. The AI tutor "Max" is a study companion, not a textbook — always verify important answers with your teacher or an authoritative source.</p>
 
     <h2>1. Acceptance of these Terms</h2>
     <p>By creating an account, signing in, or otherwise using the website at <a href="https://atriuminstitute.ai">atriuminstitute.ai</a> ("the Service"), you agree to these Terms of Use ("Terms"). If you do not agree, do not use the Service. The Service is operated by Atrium Institute ("we", "us", "our"). These Terms work together with our <a href="/privacy" onclick="showPrivacy(); return false;">Privacy Policy</a>, which is incorporated here by reference.</p>
@@ -1839,7 +1843,7 @@
       <li>Promptly telling us if you believe someone has gained unauthorised access. Sign out, then email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a>.</li>
       <li>Not creating an account for someone else (other than the parent-for-child case described above) and not misrepresenting your identity or age.</li>
     </ul>
-    <p>We may suspend or terminate an account that we reasonably believe is being used in violation of these Terms (see section 11).</p>
+    <p>We may suspend or terminate an account that we reasonably believe is being used in violation of these Terms (see section 12).</p>
 
     <h2>4. Acceptable use</h2>
     <p>You agree not to:</p>
@@ -1870,11 +1874,22 @@
     <p>When you submit a quiz answer, fill out your profile, or send Max a message, you give us a limited, non-exclusive, royalty-free licence to use that content solely to operate and improve the Service for you. We do not claim ownership of your content. We do not share or sell it (see the Privacy Policy for the full data-handling description).</p>
     <p>If you email us feedback or suggestions, you give us permission to use the feedback (in aggregate or anonymised form) to improve the Service.</p>
 
-    <h2>7. Our content and intellectual property</h2>
+    <h2>7. Pro subscriptions and billing</h2>
+    <p>Pro is an optional paid plan, billed through Stripe at $30 per month or $300 per year (US dollars, plus any tax that applies). If you are under 18, a parent or guardian must complete checkout and is the subscriber responsible for payment.</p>
+    <ul>
+      <li><strong>Free trial.</strong> New subscribers get a 14-day free trial (30 days for anyone who starts before January 1, 2027, or when a referral perk applies). One trial per account. A card is required to start. Checkout shows the date of the first charge.</li>
+      <li><strong>Automatic renewal.</strong> Unless you cancel before the trial ends, your card is charged the plan price when it ends, and again at the start of each month or year until you cancel.</li>
+      <li><strong>Cancelling.</strong> Cancel any time from the billing portal (My Details, then Billing). Cancelling stops future charges; Pro stays on until the end of the period you already paid for. Deleting your account cancels the subscription immediately.</li>
+      <li><strong>AI usage.</strong> Each billing month includes $4 of AI use (Max, hints, walk-throughs, Snap &amp; Solve, AI flashcards, study plans), measured at what the AI provider charges us. Use beyond that is billed at that same cost, on its own invoice or on your next renewal, up to $20 extra per calendar month. At that limit AI features pause until the 1st. During a free trial nothing beyond the plan price is billed; AI features pause at $4 instead. The AI Usage page shows your use.</li>
+      <li><strong>Price changes.</strong> We will email you at least 30 days before any price change takes effect on your subscription, and you can cancel before it does.</li>
+      <li><strong>Billing questions.</strong> If you think you were charged in error, email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a> and we will look into it.</li>
+    </ul>
+
+    <h2>8. Our content and intellectual property</h2>
     <p>The Service's course curriculum, question banks, lessons, study tools, brand, name "Atrium Institute", logo, and underlying code are owned by us or licensed to us. They are protected by copyright, trademark, and other laws. The licence described in this section grants you the right to use the Service for personal, non-commercial study; it does not give you the right to copy, reproduce, modify, distribute, sublicense, or create derivative works of any of our content outside that personal-study use.</p>
     <p>Lower-level source code published in our public repository is governed separately by the licensing notice in that repository (currently: published for transparency only, not for re-use).</p>
 
-    <h2>8. Disclaimers</h2>
+    <h2>9. Disclaimers</h2>
     <p>The Service is provided <strong>"as is" and "as available"</strong> without warranty of any kind, whether express, implied, statutory, or otherwise, including but not limited to warranties of merchantability, fitness for a particular purpose, non-infringement, and accuracy. Without limiting the generality of the above:</p>
     <ul>
       <li>We do not warrant that the Service will be uninterrupted, timely, secure, or error-free.</li>
@@ -1882,27 +1897,27 @@
       <li>We do not warrant that the Service will meet your specific learning goals or that use of the Service will result in any particular academic outcome.</li>
     </ul>
 
-    <h2>9. Limitation of liability</h2>
+    <h2>10. Limitation of liability</h2>
     <p>To the fullest extent permitted by law: we and our directors, officers, employees, contractors, and third-party providers will not be liable for any indirect, incidental, special, consequential, exemplary, or punitive damages — including loss of profits, loss of data, loss of goodwill, or substitute services — arising out of or relating to your use of (or inability to use) the Service, even if we have been advised of the possibility of such damages.</p>
     <p>Our total aggregate liability for any claim arising out of or relating to these Terms or the Service shall not exceed the greater of (a) the total amount you have paid us for the Service in the twelve months preceding the claim, or (b) one hundred US dollars (USD $100). Because the Service is currently provided free of charge, the amount under (a) is typically zero.</p>
     <p>Some jurisdictions do not allow the exclusion of certain warranties or the limitation of certain damages, so some of the limitations above may not apply to you. Nothing in these Terms limits liability that cannot be limited under applicable law (for example, liability for fraud or for death or personal injury caused by negligence).</p>
 
-    <h2>10. Indemnification</h2>
+    <h2>11. Indemnification</h2>
     <p>You agree to defend, indemnify, and hold harmless Atrium Institute and its affiliates from and against any third-party claim, loss, liability, damage, cost, or expense (including reasonable legal fees) arising out of or relating to (a) your breach of these Terms, (b) your misuse of the Service, or (c) content you submit to the Service in violation of section 4. If you are a parent or guardian using the Service for a minor's benefit, this section applies to your use and to the minor's use.</p>
 
-    <h2>11. Suspension and termination</h2>
+    <h2>12. Suspension and termination</h2>
     <p>You may stop using the Service at any time. To delete your account permanently, use Profile → Danger zone → Delete account, or email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a> from the account's email address. We may suspend or terminate your access if we reasonably believe you have violated these Terms, are using the Service to harm yourself or others, or are creating undue cost or risk for the Service or its other users. Where the suspension is not urgent, we'll try to give notice and a chance to fix the issue first. Sections that by their nature should survive termination (intellectual property, disclaimers, limitations of liability, indemnity, governing law) survive.</p>
 
-    <h2>12. Changes to these Terms</h2>
+    <h2>13. Changes to these Terms</h2>
     <p>We may update these Terms from time to time. If we make a material change, we'll update the "Last updated" date and announce the change on the homepage. For under-13 accounts, we'll email the parent on file before a material change affecting the child's account takes effect. Your continued use of the Service after a change becomes effective constitutes acceptance of the updated Terms.</p>
 
-    <h2>13. Governing law and disputes</h2>
+    <h2>14. Governing law and disputes</h2>
     <p>These Terms are governed by the laws of the United States and (unless otherwise required by mandatory consumer-protection law where you live) the State of California, excluding its conflict-of-laws rules. Disputes will be brought exclusively in the state or federal courts located in California, and you and we consent to personal jurisdiction there. If you are a consumer resident in the European Union, the United Kingdom, or another jurisdiction with mandatory consumer-protection laws, nothing in this section overrides protections you have under those laws.</p>
 
-    <h2>14. Miscellaneous</h2>
+    <h2>15. Miscellaneous</h2>
     <p>These Terms, together with the Privacy Policy, are the entire agreement between you and us about the Service. If any provision of these Terms is found unenforceable, the remaining provisions remain in effect. Our failure to enforce a right or provision is not a waiver of that right. You may not assign or transfer these Terms; we may assign these Terms in connection with a sale, merger, or reorganisation. Headings are for convenience only.</p>
 
-    <h2>15. Contact</h2>
+    <h2>16. Contact</h2>
     <p>For any question about these Terms, account access, content takedown, or anything else covered here, email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a>.</p>
   </div>
 </div>
@@ -1944,20 +1959,21 @@
     <button class="upgrade-close" id="upgradeClose" aria-label="Close">✕</button>
     <div class="upgrade-emoji"></div>
     <h2 class="upgrade-title">Upgrade to <em>Atrium Pro</em></h2>
-    <p class="upgrade-sub">Max the AI tutor, full Study Methods, and Final Exams are Pro features. Start a 3-day free trial — no commitment.</p>
+    <p class="upgrade-sub" id="upgradeSub">Max the AI tutor and the other AI features are part of Pro. Try it free for 14 days.</p>
     <div class="pricing-toggle" role="tablist" aria-label="Billing period">
       <button type="button" class="pricing-toggle-btn active" data-plan-modal="monthly" role="tab" aria-selected="true">Monthly</button>
       <button type="button" class="pricing-toggle-btn" data-plan-modal="yearly" role="tab" aria-selected="false">Yearly <span class="pricing-save">Save $60</span></button>
     </div>
     <div class="upgrade-amount" id="upgradeAmount">$30<span>/month</span></div>
     <ul class="upgrade-list">
-      <li>Max — unlimited chat &amp; lessons</li>
-      <li>Study Methods (Pomodoro, Spaced Rep, more)</li>
-      <li>Final Exams</li>
-      <li>Walk-throughs after every missed answer</li>
+      <li>Max, the AI tutor: chat and hints</li>
+      <li>Walk-throughs of missed quiz answers</li>
+      <li>Snap &amp; Solve, AI flashcards, study plans</li>
+      <li>$4 of AI use included each month</li>
     </ul>
-    <button class="cta-primary cta-full" id="upgradeSubscribeBtn">Start 3-day free trial →</button>
+    <button class="cta-primary cta-full" id="upgradeSubscribeBtn">Start 14-day free trial →</button>
     <div class="upgrade-fine" id="upgradeFine">After trial: $30/month. Cancel anytime.</div>
+    <div class="upgrade-fine">Card required. AI use beyond $4 a month is billed at cost, up to $20 extra. Under 18? Ask a parent to check out.</div>
   </div>
 </div>
 
@@ -2095,7 +2111,9 @@
       <p>A free online learning platform for students in grades 6 through 12. We cover math from Pre-Algebra through Calculus and English Language Arts grades 6 to 12, with an AI tutor named Max who walks every student through lessons, quizzes, and mistakes.</p>
     </details>
     <details><summary>How much does it cost?</summary>
-      <p>We're still evaluating pricing and will update this page as soon as it's finalised. The plan is to keep the core experience (browse courses, take quizzes, see your progress) free for every student. Features that consume AI tokens or run real-time monitoring (Max chat, AI lesson generation, weekly parent digest summaries, instant activity rollups) are likely to be on a premium tier so the operating cost is covered. No card is required to sign up today.</p>
+      <p>The core of Atrium is free for every student: every course, placement tests, quizzes with grading, the problem of the day, flashcards and progress tracking. No card is needed to sign up.</p>
+      <p>Pro is $30/month or $300/year and adds the AI features: Max the tutor, hints, walk-throughs of missed answers, Snap &amp; Solve, AI flashcard decks and study plans. It starts with a 14-day free trial (a free month for anyone who starts before Dec 31). A card is required to start; cancel before the trial ends and you pay nothing.</p>
+      <p>Each Pro month includes $4 of AI use, which covers normal studying. Use beyond that is billed at what it costs us, on the next month's bill, up to $20 extra a month. At that limit the AI features pause until the 1st, so a bill can never run away. The AI Usage page shows where you stand. During a free trial nothing extra is ever billed; AI features pause at $4 instead.</p>
     </details>
     <details><summary>Do I need to download anything?</summary>
       <p>No. It runs in any modern web browser on a laptop, tablet, or phone. No app to install.</p>
@@ -2179,7 +2197,7 @@
       <p>Yes. Open the solve and tap the Delete button at the bottom. That removes the row, the thumbnail, and the solution from our database. Single-tap confirm; we don't use the four-step flow here because the blast radius is one card.</p>
     </details>
     <details><summary>Does it cost anything?</summary>
-      <p>Free today. Each solve uses Anthropic vision tokens (the image plus the solution), which is the kind of feature most likely to land on the future premium tier — see <em>How much does it cost?</em> for the broader pricing direction.</p>
+      <p>Snap &amp; Solve is part of Pro. Each solve counts toward the $4 of AI use included every month; see <em>How much does it cost?</em> for details.</p>
     </details>
     <details><summary>Are there badges?</summary>
       <p>Yes. Three Snap &amp; Solve badges: <strong>First Snap</strong> (your first solve), <strong>Photo Sleuth</strong> (10 solves), and <strong>Photo Master</strong> (50 solves). Each solve also earns +10 points toward your daily / weekly / monthly leaderboard.</p>
@@ -2560,7 +2578,7 @@
       <ol class="ref-how-list">
         <li>Send your link to a friend.</li>
         <li>They sign up with it — free, no card needed.</li>
-        <li>When Pro launches: <strong>their first month is free</strong>, and <strong>you get a free month</strong> for each friend who subscribes. Monthly is $30/mo; yearly is $300/yr — just <strong>$25/month</strong>.</li>
+        <li>When they start Pro: <strong>their first month is free</strong>, and <strong>you get a free month</strong> for each friend who subscribes. Monthly is $30/mo; yearly is $300/yr — just <strong>$25/month</strong>.</li>
       </ol>
     </div>
     <div class="fc-error hidden" id="refError"></div>

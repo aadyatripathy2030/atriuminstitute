@@ -194,6 +194,26 @@
     });
   }
 
+  // Pro plan: how much of this month's included AI use is gone.
+  async function renderAllowance() {
+    const box = el('tokAllowance');
+    if (!box) return;
+    box.classList.add('hidden');
+    try {
+      const a = await fetchJSON('/api/me/ai-allowance');
+      if (!a.billing) return;
+      const used = money(Math.min(a.usedUsd, a.includedUsd));
+      let text = `Pro includes ${money(a.includedUsd)} of AI use each month. Used so far this month: ${used} of ${money(a.includedUsd)}.`;
+      if (a.trialing) text += ` During your free trial, AI features pause at ${money(a.includedUsd)} until the 1st.`;
+      else {
+        text += ` Use beyond that is billed at cost, up to ${money(a.overageCapUsd)} extra a month.`;
+        if (a.overageUsd > 0) text += ` Extra this month: ${money(a.overageUsd)}.`;
+      }
+      box.textContent = text;
+      box.classList.remove('hidden');
+    } catch (_) { /* leave hidden */ }
+  }
+
   async function openTokenUsage() {
     captureCurrentView();
     hideAllTopLevel();
@@ -203,6 +223,7 @@
     ['tokTodayCost', 'tokMonthCost', 'tokAllCost'].forEach(id => el(id) && (el(id).textContent = 'Loading…'));
     ['tokTodayCalls', 'tokMonthCalls', 'tokAllCalls'].forEach(id => el(id) && (el(id).textContent = ''));
 
+    renderAllowance();
     try {
       const [summary, recent] = await Promise.all([
         fetchJSON('/api/me/token-usage/summary'),

@@ -6,7 +6,7 @@
 //   • Referrer: earns a free month each time one of their referees subscribes.
 // Free months are redeemed as extra trial days on that user's Stripe checkout.
 
-const BASE_TRIAL_DAYS = 3;   // the normal 3-day trial
+const BASE_TRIAL_DAYS = 14;  // the normal 14-day trial
 const MONTH_DAYS = 30;
 
 function normalize(s) {

@@ -287,6 +287,7 @@
         }),
       });
       const data = await r.json();
+      if (r.status === 402 && typeof openUpgradeModal === 'function') openUpgradeModal();
       if (!r.ok || !data.ok) {
         const msg = data.message || data.error || 'Could not solve this image.';
         wrap.innerHTML = `
@@ -328,6 +329,7 @@
         body: JSON.stringify({ problemText }),
       });
       const data = await r.json();
+      if (r.status === 402 && typeof openUpgradeModal === 'function') openUpgradeModal();
       if (!r.ok || !data.ok) {
         wrap.innerHTML = `<div class="pa-error"><h3>Could not solve</h3><p>${esc(data.error || 'Unknown error')}</p></div>`;
         return;

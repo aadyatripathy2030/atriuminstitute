@@ -52,22 +52,74 @@ function computeCost(model, usage) {
 // Per-user AI billing ledger key (generic KV store; no schema change).
 const AI_BILLING_KEY = 'ai_billing_v1';
 
-// Records an AI call's usage (existing behaviour) AND — only when Stripe billing
-// is live — accrues its dollar cost to the user's usage-billing ledger, so it
-// can be charged on top of the subscription. While the paywall is off
-// (isConfigured() === false) this accrual is dormant: nothing is billed for the
-// free period, and metering begins the moment billing is switched on.
+// AI features that stay free for everyone (and never count toward a Pro
+// subscriber's monthly AI allowance): grading quiz answers, the onboarding
+// course recommendation, and the Activity page summary. Everything else that
+// calls the model (Max chat, hints, mistake walk-throughs, AI flashcards,
+// Snap & Solve, study plans) is Pro.
+const FREE_AI_INTENTS = new Set(['grade', 'recommendation', 'activity_summary']);
+const FREE_AI_MODEL = 'claude-haiku-4-5-20251001';
+const FREE_AI_MAX_TOKENS = 1000;
+
+// Ledger writes for one user run one at a time, so two AI calls finishing
+// together (or a webhook arriving mid-update) can't overwrite each other.
+const ledgerLocks = new Map();
+function withLedgerLock(userId, fn) {
+  const prev = ledgerLocks.get(userId) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const tail = next.catch(() => {});
+  ledgerLocks.set(userId, tail);
+  tail.then(() => { if (ledgerLocks.get(userId) === tail) ledgerLocks.delete(userId); });
+  return next;
+}
+
+// Records an AI call's usage (shown on the AI Usage page) and, while billing
+// is live, adds Pro-feature cost to the user's monthly ledger. Each Pro
+// subscription includes billingLib.INCLUDED_USD a month; cost beyond that is
+// owed only on an active (not trialing) subscription. When a new month
+// starts, overage left from earlier months is charged on its own invoice, so
+// yearly subscribers are billed monthly too.
 function recordAiUsage(entry) {
   const p = db.recordAiUsage(entry);
-  if (entry && entry.userId && Number.isFinite(entry.costUsd) && entry.costUsd > 0 && stripeLib.isConfigured()) {
-    (async () => {
-      try {
-        const ledger = await db.getProgress(entry.userId, AI_BILLING_KEY);
-        await db.setProgress(entry.userId, AI_BILLING_KEY, billingLib.accrue(ledger, entry.costUsd));
-      } catch (e) { console.warn('AI billing accrue failed:', e && e.message); }
-    })();
+  if (entry && entry.userId && Number.isFinite(entry.costUsd) && entry.costUsd > 0
+      && !FREE_AI_INTENTS.has(entry.intent) && stripeLib.isConfigured()) {
+    withLedgerLock(entry.userId, async () => {
+      const user = await db.getUser(entry.userId);
+      const billable = !!(user && user.subscription_status === 'active');
+      let ledger = billingLib.normalize(await db.getProgress(entry.userId, AI_BILLING_KEY));
+      const newMonth = ledger.month !== billingLib.monthKey(new Date());
+      if (newMonth && user && user.stripe_customer_id) {
+        const { cents, ledger: advanced } = billingLib.flush(ledger);
+        if (cents >= 100) { // Stripe can't charge tiny amounts; smaller sums wait
+          try {
+            await stripeLib.chargeUsageNow(user.stripe_customer_id, cents);
+            ledger = advanced;
+          } catch (e) { console.warn('AI usage charge failed:', e && e.message); }
+        }
+      }
+      await db.setProgress(entry.userId, AI_BILLING_KEY, billingLib.accrue(ledger, entry.costUsd, { billable }));
+    }).catch(e => console.warn('AI billing accrue failed:', e && e.message));
   }
   return p;
+}
+
+// Pro gate for AI features. Returns null when the call may go ahead, or
+// { status, body } to send back. Open access while the paywall is off.
+async function proAiBlock(u) {
+  if (!stripeLib.isConfigured()) return null;
+  if (!u) return { status: 401, error: 'Sign in to use this.', code: 'signin_required' };
+  if (!stripeLib.isActiveStatus(u.subscription_status)) {
+    return { status: 402, error: 'This is a Pro feature. Start a free trial to use it.', code: 'upgrade_required' };
+  }
+  const ledger = await db.getProgress(u.id, AI_BILLING_KEY);
+  const a = billingLib.allowance(ledger, { trialing: u.subscription_status === 'trialing' });
+  if (a.blocked) {
+    const msg = u.subscription_status === 'trialing'
+      ? `You've used the $${a.includedUsd} of AI included in your free trial this month. AI features come back on the 1st, or when your paid plan starts.`
+      : `You've reached this month's AI limit ($${a.includedUsd} included plus $${a.overageCapUsd} extra). AI features come back on the 1st.`;
+    return { status: 429, error: msg, code: 'ai_limit' };
+  }
+  return null;
 }
 
 // The admin panel belongs to one account, hardcoded in admin-guard.js
@@ -632,7 +684,7 @@ async function handleMe(req, res) {
 // card and the upgrade modal when the kill switch is on.
 async function handleGetConfig(req, res) {
   // ip_source: which header identified this visitor (should be cf-connecting-ip in production).
-  json(res, 200, { paywall_active: stripeLib.isConfigured(), ip_source: ipSource(req), consent_notice_version: CONSENT_NOTICE_VERSION, google_auth: googleEnabled() });
+  json(res, 200, { paywall_active: stripeLib.isConfigured(), trial_days: stripeLib.trialDaysFor(null, 0), launch_offer_ends: new Date(stripeLib.LAUNCH_OFFER_ENDS).toISOString(), ip_source: ipSource(req), consent_notice_version: CONSENT_NOTICE_VERSION, google_auth: googleEnabled() });
 }
 
 async function handleUpdateProfile(req, res) {
@@ -893,6 +945,7 @@ async function handlePhotoSolve(req, res) {
   if (consentBlocked(u)) return json(res, 403, { error: 'A parent needs to give consent before you can use this.' });
   if (ageMissing(u)) return json(res, 403, { error: AGE_FIRST, code: 'age_required' });
   if (!API_KEY) return json(res, 503, { error: 'Photo solve unavailable: server has no ANTHROPIC_API_KEY.' });
+  { const blk = await proAiBlock(u); if (blk) return json(res, blk.status, { error: blk.error, code: blk.code }); }
   const body = await readJSON(req);
   if (!body || typeof body.imageBase64 !== 'string') {
     return json(res, 400, { error: 'imageBase64 required.' });
@@ -999,6 +1052,7 @@ async function handlePhotoReSolve(req, res) {
   if (consentBlocked(u)) return json(res, 403, { error: 'A parent needs to give consent before you can use this.' });
   if (ageMissing(u)) return json(res, 403, { error: AGE_FIRST, code: 'age_required' });
   if (!API_KEY) return json(res, 503, { error: 'Photo solve unavailable.' });
+  { const blk = await proAiBlock(u); if (blk) return json(res, blk.status, { error: blk.error, code: blk.code }); }
   const body = await readJSON(req);
   if (!body || typeof body.problemText !== 'string' || !body.problemText.trim()) {
     return json(res, 400, { error: 'problemText required.' });
@@ -1600,6 +1654,7 @@ async function handleDeleteStudyPlan(req, res) {
 async function handleCreateStudyPlan(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
+  { const blk = await proAiBlock(u); if (blk) return json(res, blk.status, { error: blk.error, code: blk.code }); }
   const body = await readJSON(req);
   if (!body || typeof body.goalText !== 'string' || !body.targetDate || !Array.isArray(body.sections)) {
     return json(res, 400, { error: 'Bad payload.' });
@@ -3520,6 +3575,19 @@ async function handleUnsubscribe(req, res) {
   </body></html>`);
 }
 
+// GET /api/me/ai-allowance: where a Pro subscriber stands against this
+// month's included AI use. { billing: false } while the paywall is off.
+async function handleGetAiAllowance(req, res) {
+  const u = await currentUser(req);
+  if (!u) return json(res, 401, { error: 'Not signed in.' });
+  if (!stripeLib.isConfigured() || !stripeLib.isActiveStatus(u.subscription_status)) {
+    return json(res, 200, { billing: false });
+  }
+  const ledger = await db.getProgress(u.id, AI_BILLING_KEY);
+  const a = billingLib.allowance(ledger, { trialing: u.subscription_status === 'trialing' });
+  json(res, 200, Object.assign({ billing: true, trialing: u.subscription_status === 'trialing', unbilledUsd: billingLib.unbilledUsd(ledger) }, a));
+}
+
 // ---------- Stripe routes ----------
 async function handleStripeCheckout(req, res) {
   if (req.method !== 'POST') { res.writeHead(405); return res.end('method'); }
@@ -3534,8 +3602,9 @@ async function handleStripeCheckout(req, res) {
     // subscription actually exists, so an abandoned checkout keeps the perk.
     const refState = (await db.getProgress(u.id, REFERRAL_KEY)) || {};
     const perk = refLib.checkoutPerk(refState);
+    const trialDays = stripeLib.trialDaysFor(u, perk.freeMonths > 0 ? perk.trialDays : 0);
     const url = await stripeLib.createCheckoutSession(u, db, plan, {
-      trialDays: perk.trialDays,
+      trialDays,
       referralMeta: perk.meta,
     });
     json(res, 200, { url });
@@ -3653,20 +3722,24 @@ async function processStripeEvent(event) {
       return;
     }
     case 'invoice.created': {
-      // A draft invoice was created (before finalization). Add the user's
-      // accumulated AI-usage cost as a line item on top of their subscription,
-      // then advance the ledger. The ledger is only advanced AFTER Stripe
-      // accepts the charge, so a failure never drops billable usage.
+      // A renewal invoice was drafted. Add AI use beyond the included amount
+      // as a line item on it, then advance the ledger. Only renewals: the
+      // first invoice of a subscription and our own usage invoices are
+      // skipped. The ledger is advanced only AFTER Stripe accepts the item,
+      // so a failure never drops billable usage.
       try {
         if (!stripeLib.isConfigured() || !obj || !obj.customer) return;
+        if (obj.billing_reason !== 'subscription_cycle') return;
         const user = await db.findUserByStripeCustomerId(obj.customer);
         if (!user) return;
-        const ledger = await db.getProgress(user.id, AI_BILLING_KEY);
-        const { cents, ledger: advanced } = billingLib.flush(ledger);
-        if (cents > 0) {
-          await stripeLib.addUsageInvoiceItem(obj.customer, obj.id, cents, 'AI usage this period');
-          await db.setProgress(user.id, AI_BILLING_KEY, advanced);
-        }
+        await withLedgerLock(user.id, async () => {
+          const ledger = await db.getProgress(user.id, AI_BILLING_KEY);
+          const { cents, ledger: advanced } = billingLib.flush(ledger);
+          if (cents > 0) {
+            await stripeLib.addUsageInvoiceItem(obj.customer, obj.id, cents, 'AI usage beyond the included $' + billingLib.INCLUDED_USD);
+            await db.setProgress(user.id, AI_BILLING_KEY, advanced);
+          }
+        });
       } catch (e) { console.warn('AI usage billing failed:', e && e.message); }
       return;
     }
@@ -3694,17 +3767,6 @@ function readRawBuffer(req) {
 async function proxyClaude(req, res) {
   if (req.method !== 'POST') { res.writeHead(405); return res.end('method'); }
   if (!API_KEY) return json(res, 503, { error: { message: 'Server has no API key configured.' } });
-
-  // Premium gate: Max requires an active subscription (or active trial).
-  // If Stripe isn't configured at all, fall back to open access so local
-  // development still works.
-  if (stripeLib.isConfigured()) {
-    const u = await currentUser(req);
-    if (!u) return json(res, 401, { error: { message: 'Sign in to use Max.' } });
-    if (!stripeLib.isActiveStatus(u.subscription_status)) {
-      return json(res, 402, { error: { message: 'Max is a Pro feature. Start a 3-day free trial to chat with Max.', code: 'upgrade_required' } });
-    }
-  }
 
   const ip = ipOf(req);
   let bodyStr;
@@ -3735,6 +3797,24 @@ async function proxyClaude(req, res) {
       return res.end(safety.crisisSse(body.model));
     }
     return json(res, 200, safety.crisisJson(body.model));
+  }
+
+  // Pro gate. Free intents (grading, the course recommendation, the activity
+  // summary) stay open, but a non-Pro caller gets the small model and a short
+  // reply so the open intents can't be used as a free general chatbot.
+  if (stripeLib.isConfigured()) {
+    const gateUser = await currentUser(req);
+    const intent = body && body.intent;
+    if (FREE_AI_INTENTS.has(intent)) {
+      if (!gateUser || !stripeLib.isActiveStatus(gateUser.subscription_status)) {
+        body.model = FREE_AI_MODEL;
+        body.max_tokens = Math.min(Number(body.max_tokens) || FREE_AI_MAX_TOKENS, FREE_AI_MAX_TOKENS);
+        bodyStr = JSON.stringify(body);
+      }
+    } else {
+      const blk = await proAiBlock(gateUser);
+      if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
+    }
   }
 
   // Grading quiz answers gets its own, larger allowance per signed-in student,
@@ -3995,6 +4075,7 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/me/heartbeat' && req.method === 'POST') return await handleHeartbeat(req, res);
     if (url === '/api/me/activity-summary' && req.method === 'GET') return await handleGetMyActivitySummary(req, res);
     // Gamification.
+    if (url === '/api/me/ai-allowance' && req.method === 'GET') return await handleGetAiAllowance(req, res);
     if (url === '/api/me/streaks' && req.method === 'GET') return await handleGetMyStreaks(req, res);
     if (url === '/api/me/achievements' && req.method === 'GET') return await handleGetMyAchievements(req, res);
     if (url === '/api/me/points' && req.method === 'GET') return await handleGetMyPoints(req, res);

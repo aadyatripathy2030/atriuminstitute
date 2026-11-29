@@ -428,6 +428,16 @@
       const label = user.role === 'parent' ? `${user.email}` : user.email;
       navEmail.textContent = label;
     }
+    // Billing menu item: for anyone who has had a Pro subscription. Opens the
+    // Stripe portal (cancel, change plan, card, invoices).
+    const billingBtn = el('billingNavBtn');
+    if (billingBtn) {
+      if (user.subscription_status) show(billingBtn); else hide(billingBtn);
+      if (!billingBtn._wired) {
+        billingBtn._wired = true;
+        billingBtn.addEventListener('click', () => { if (typeof window.openBillingPortal === 'function') window.openBillingPortal(); });
+      }
+    }
     // Admin menu item: shown only to admins (server also enforces is_admin on
     // every admin endpoint, so this is a convenience entry point, not the gate).
     const adminBtn = el('adminNavBtn');

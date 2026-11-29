@@ -1046,6 +1046,7 @@ async function submitStudyPlanSetup() {
       }),
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 402 && typeof openUpgradeModal === 'function') { closeModal(); openUpgradeModal(); }
     if (!res.ok) throw new Error(data.error || `Plan creation failed (${res.status})`);
     closeModal();
     // Re-render the home so the plan card refreshes.

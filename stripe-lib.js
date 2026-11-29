@@ -24,7 +24,23 @@ const SITE_URL = (process.env.SITE_URL || 'https://atriuminstitute.onrender.com'
 // place so flipping this back to "0" re-enables everything.
 const PAYWALL_DISABLED = (process.env.PAYWALL_DISABLED || '1') !== '0';
 
-const TRIAL_DAYS = 3;
+const TRIAL_DAYS = 14;
+
+// Launch offer: anyone who starts Pro before New Year's (midnight US Eastern,
+// Jan 1 2027) gets a free month instead of the 14-day trial.
+const LAUNCH_OFFER_ENDS = Date.parse('2027-01-01T05:00:00Z');
+const LAUNCH_OFFER_DAYS = 30;
+
+// Trial length for a checkout. A referral perk can make it longer; the
+// launch offer applies until New Year's; one trial per account, so someone
+// who has subscribed before gets no trial (0).
+function trialDaysFor(user, perkDays, now) {
+  if (user && user.stripe_subscription_id) return 0;
+  const t = (now instanceof Date ? now : new Date()).getTime();
+  let days = t < LAUNCH_OFFER_ENDS ? LAUNCH_OFFER_DAYS : TRIAL_DAYS;
+  if (Number.isFinite(perkDays) && perkDays > days) days = Math.floor(perkDays);
+  return days;
+}
 
 let stripe = null;
 try {
@@ -70,23 +86,25 @@ async function createCheckoutSession(user, db, plan, opts) {
   const customer = await ensureCustomer(user, db);
   // Referral perks extend the trial (one free month = 30 days). The referral
   // metadata rides on the subscription so the webhook can mark perks redeemed.
-  const trialDays = (Number.isFinite(opts.trialDays) && opts.trialDays > 0) ? Math.floor(opts.trialDays) : TRIAL_DAYS;
+  const trialDays = Number.isFinite(opts.trialDays) ? Math.max(0, Math.floor(opts.trialDays)) : trialDaysFor(user, 0);
   const subMeta = { atrium_user_id: user.id, plan };
-  if (opts.referralMeta) {
+  if (opts.referralMeta && trialDays > 0) {
     if (opts.referralMeta.signupApplied) subMeta.atrium_ref_signup = '1';
     if (opts.referralMeta.rewardMonthsApplied > 0) subMeta.atrium_ref_reward_months = String(opts.referralMeta.rewardMonthsApplied);
   }
+  const subscriptionData = { metadata: subMeta };
+  if (trialDays > 0) subscriptionData.trial_period_days = trialDays;
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer,
     line_items: [{ price: priceId, quantity: 1 }],
-    subscription_data: {
-      trial_period_days: trialDays,
-      metadata: subMeta,
+    subscription_data: subscriptionData,
+    // A card is collected up front (Stripe's default, 'always'); Checkout
+    // shows the date the first charge happens. The AI usage rule is shown
+    // above the Subscribe button.
+    custom_text: {
+      submit: { message: 'Includes $4 of AI use each month. AI use beyond that is billed at cost the next month, up to $20 extra a month; at that limit AI features pause until the next month. Cancel anytime from Account, Billing.' },
     },
-    // Avoid charging users without confirming the address/card — keep it
-    // friction-free for the trial.
-    payment_method_collection: 'if_required',
     allow_promotion_codes: true,
     success_url: `${SITE_URL}/?upgrade=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${SITE_URL}/?upgrade=cancelled`,
@@ -141,6 +159,25 @@ async function addUsageInvoiceItem(customerId, invoiceId, amountCents, descripti
   return true;
 }
 
+// Bill overage right away on its own invoice (used at the start of a new
+// month, so yearly subscribers are billed monthly too). The pending item is
+// pulled onto a new invoice that Stripe charges to the card on file.
+async function chargeUsageNow(customerId, amountCents, description) {
+  if (!isConfigured() || !stripe) return false;
+  if (!customerId || !(amountCents > 0)) return false;
+  const desc = description || 'AI usage beyond the included $4';
+  await stripe.invoiceItems.create({ customer: customerId, amount: Math.round(amountCents), currency: 'usd', description: desc });
+  const inv = await stripe.invoices.create({
+    customer: customerId,
+    collection_method: 'charge_automatically',
+    pending_invoice_items_behavior: 'include',
+    auto_advance: true,
+    description: desc,
+  });
+  await stripe.invoices.finalizeInvoice(inv.id);
+  return true;
+}
+
 function constructWebhookEvent(rawBody, signatureHeader) {
   if (!stripe) throw new Error('Stripe SDK not loaded');
   if (!WEBHOOK_SECRET) throw new Error('STRIPE_WEBHOOK_SECRET not set');
@@ -173,6 +210,9 @@ module.exports = {
   createPortalSession,
   cancelSubscriptionForUser,
   addUsageInvoiceItem,
+  chargeUsageNow,
+  trialDaysFor,
+  LAUNCH_OFFER_ENDS,
   constructWebhookEvent,
   subscriptionRow,
   priceFor,
