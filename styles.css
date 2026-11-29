@@ -8531,3 +8531,29 @@ html.js-reveal .lp-dash[data-anim].is-visible .lp-bar i { transform: scaleX(var(
 html.js-reveal .lp-dash .lp-bar-row:nth-child(2) i { transition-delay: 300ms; }
 html.js-reveal .lp-dash .lp-bar-row:nth-child(3) i { transition-delay: 400ms; }
 .lp-bar-row b, .lp-dash-stats strong { font-variant-numeric: tabular-nums; }
+
+/* ===================================================================
+   Study tools page (study-tools.js). White cards on the blue ground,
+   grouped by what they help with.
+   =================================================================== */
+.st-page .curr-hero { margin-bottom: 8px; }
+.st-group { margin-top: 28px; }
+.st-group-title { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.st-card {
+  --text: #0B1640; --muted: #4B567C;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(11,22,64,.12); background: #FFFFFF; color: var(--text);
+  font: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(6,26,85,.10), 0 10px 24px -16px rgba(6,26,85,.45);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.st-card:hover { transform: translateY(-2px); border-color: var(--pink); box-shadow: 0 1px 2px rgba(6,26,85,.10), 0 16px 30px -16px rgba(6,26,85,.55); }
+.st-card:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+.st-card.hidden { display: none; }
+.st-title { font-weight: 650; font-size: 16px; }
+.st-desc { font-size: 14px; line-height: 1.45; color: var(--muted); }
+:root[data-theme="dark"] .st-card { --text: #FFFFFF; --muted: #B9C3E8; background: #0F1D52; border-color: rgba(255,255,255,.12); }
+@media (prefers-reduced-motion: reduce) { .st-card, .st-card:hover { transition: none; transform: none; } }
+@media (max-width: 560px) { .st-grid { grid-template-columns: 1fr; } }
+/* "All study tools" link at the bottom of the dropdown. */
+.nav-menu-item.nav-menu-more .nmi-label { font-weight: 650; color: var(--accent-ink, #C8106A); }

@@ -3912,7 +3912,7 @@ const SPA_ROUTES = new Set([
   '/leaderboard', '/curriculum', '/photo-atrium', '/parent', '/usage',
   '/sign-in', '/sign-up', '/pricing', '/upgrade', '/calculator', '/calendar',
   '/certificates', '/essay-grader', '/flashcards', '/formulas', '/notebook',
-  '/learning-path', '/referral', '/sat-prep', '/ai-safety',
+  '/learning-path', '/referral', '/sat-prep', '/ai-safety', '/study-tools',
 ]);
 // Every address under these is a client-side route too (a course, topic,
 // lesson, quiz, curriculum unit, or Photo Atrium result).

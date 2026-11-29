@@ -36,6 +36,7 @@
     { path: '/activity',          view: 'activityPage',           open: 'openActivity',        auth: true,  title: 'Activity' },
     { path: '/usage',             view: 'tokenUsagePage',         open: 'openTokenUsage',      auth: true,  title: 'Usage' },
     { path: '/favorites',         view: 'favoritesPage',          open: 'openFavorites',       auth: true,  title: 'Favorites' },
+    { path: '/study-tools',       view: 'studyToolsPage',         open: 'openStudyTools',      auth: true,  title: 'Study tools' },
     { path: '/achievements',      view: 'achievementsPage',       open: 'openAchievements',    auth: true,  title: 'Achievements' },
     { path: '/leaderboard',       view: 'leaderboardPage',        open: 'openLeaderboard',     auth: true,  title: 'Leaderboard' },
     { path: '/curriculum',        view: 'curriculumPage',         open: 'openCurriculum',      auth: true,  title: 'Curriculum' },

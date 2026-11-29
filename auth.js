@@ -87,7 +87,7 @@
     'about', 'whyAtrium', 'faq', 'contact', 'privacy', 'terms', 'aiSafety',
     'parentHome', 'parentStudentDetail',
     'profilePage', 'activityPage', 'tokenUsagePage', 'adminPage',
-    'curriculumPage', 'favoritesPage', 'achievementsPage', 'leaderboardPage',
+    'curriculumPage', 'favoritesPage', 'studyToolsPage', 'achievementsPage', 'leaderboardPage',
     'photoAtriumScannerPage', 'photoAtriumResultPage', 'photoAtriumListPage',
   ];
   function hideAllTopLevel() {

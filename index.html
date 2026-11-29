@@ -212,26 +212,13 @@
         <button class="nav-link" id="studyToolsBtn" type="button" aria-haspopup="menu" aria-expanded="false">Study Tools ▾</button>
         <div class="nav-menu-items hidden" id="studyToolsMenu" role="menu">
           <button class="nav-menu-item" id="pathNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Learning Path</span></button>
-          <button class="nav-menu-item" id="mathPlacementNavBtn" type="button" role="menuitem"><span class="nmi-label">Math placement test</span></button>
-          <button class="nav-menu-item" id="englishPlacementNavBtn" type="button" role="menuitem"><span class="nmi-label">English placement test</span></button>
+          <button class="nav-menu-item" id="curriculumNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Curriculum</span></button>
           <button class="nav-menu-item" id="flashcardsNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Flashcards</span></button>
-          <button class="nav-menu-item" id="essayNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Essay Grader</span></button>
           <button class="nav-menu-item" id="notebookNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Notebook</span></button>
           <button class="nav-menu-item" id="calendarNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Study Calendar</span></button>
-          <button class="nav-menu-item" id="calculatorNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Calculator</span></button>
-          <button class="nav-menu-item" id="formulasNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Formula Sheet</span></button>
-          <button class="nav-menu-item" id="certsNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Certificates</span></button>
-          <button class="nav-menu-item" id="satNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">SAT / ACT Prep</span></button>
-          <button class="nav-menu-item" id="shopNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Rewards Shop</span></button>
-          <button class="nav-menu-item" id="referralNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Invite Friends</span></button>
-          <button class="nav-menu-item" type="button" role="menuitem" onclick="openPhotoAtriumList()"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Snap &amp; Solve</span></button>
-          <div class="nav-menu-divider" aria-hidden="true"></div>
-          <button class="nav-menu-item" id="curriculumNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Curriculum</span></button>
-          <button class="nav-menu-item" id="favoritesNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">My Favorites</span></button>
-          <div class="nav-menu-divider" aria-hidden="true"></div>
-          <button class="nav-menu-item" id="activityNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Activity</span></button>
           <button class="nav-menu-item" id="achievementsNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Achievements</span></button>
-          <button class="nav-menu-item" id="leaderboardNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Leaderboard</span></button>
+          <div class="nav-menu-divider" aria-hidden="true"></div>
+          <button class="nav-menu-item nav-menu-more" id="allToolsNavBtn" type="button" role="menuitem"><span class="nmi-label">All study tools <span aria-hidden="true">→</span></span></button>
         </div>
       </div>
       <div class="nav-menu">
@@ -1303,6 +1290,61 @@
 </div>
 
 <!-- My Favorites: topics the user has starred. -->
+<!-- Study tools: every tool in one place. Tools that left the nav dropdown
+     keep their original button ids here, so each tool script still binds to
+     them; tools still in the dropdown appear as data-tool proxies (study-tools.js). -->
+<div id="studyToolsPage" class="curr-page st-page hidden">
+  <button class="back-btn" id="stBack" type="button">← Back</button>
+  <header class="curr-hero">
+    <h1>Study tools</h1>
+    <p class="curr-sub">Everything that helps you study, in one place.</p>
+  </header>
+  <section class="st-group" aria-label="Find your level">
+    <h2 class="st-group-title">Find your level</h2>
+    <div class="st-grid">
+      <button type="button" class="st-card" id="mathPlacementNavBtn"><span class="st-title">Math placement test</span><span class="st-desc">Find the math course and unit to start with.</span></button>
+      <button type="button" class="st-card" id="englishPlacementNavBtn"><span class="st-title">English placement test</span><span class="st-desc">Find your reading and writing level.</span></button>
+      <button type="button" class="st-card" data-tool="pathNavBtn"><span class="st-title">Learning Path</span><span class="st-desc">Your next steps, built from your placement and quizzes.</span></button>
+    </div>
+  </section>
+  <section class="st-group" aria-label="Study">
+    <h2 class="st-group-title">Study</h2>
+    <div class="st-grid">
+      <button type="button" class="st-card" data-tool="curriculumNavBtn"><span class="st-title">Curriculum</span><span class="st-desc">Browse every course, unit and lesson.</span></button>
+      <button type="button" class="st-card" data-tool="flashcardsNavBtn"><span class="st-title">Flashcards</span><span class="st-desc">Make a deck for any topic and flip through it.</span></button>
+      <button type="button" class="st-card" data-tool="notebookNavBtn"><span class="st-title">Notebook</span><span class="st-desc">Keep your own notes as you learn.</span></button>
+      <button type="button" class="st-card" data-tool="calendarNavBtn"><span class="st-title">Study Calendar</span><span class="st-desc">Plan study sessions and spaced reviews.</span></button>
+      <button type="button" class="st-card" id="favoritesNavBtn"><span class="st-title">My Favorites</span><span class="st-desc">Topics you've starred, ready to jump back into.</span></button>
+    </div>
+  </section>
+  <section class="st-group" aria-label="Homework help">
+    <h2 class="st-group-title">Homework help</h2>
+    <div class="st-grid">
+      <button type="button" class="st-card" onclick="openPhotoAtriumList()"><span class="st-title">Snap &amp; Solve</span><span class="st-desc">Take a photo of a problem and work through it with Max.</span></button>
+      <button type="button" class="st-card" id="essayNavBtn"><span class="st-title">Essay Grader</span><span class="st-desc">Get feedback on an essay draft.</span></button>
+      <button type="button" class="st-card" id="calculatorNavBtn"><span class="st-title">Calculator</span><span class="st-desc">A calculator for any problem.</span></button>
+      <button type="button" class="st-card" id="formulasNavBtn"><span class="st-title">Formula Sheet</span><span class="st-desc">Key formulas by topic.</span></button>
+    </div>
+  </section>
+  <section class="st-group" aria-label="Test prep">
+    <h2 class="st-group-title">Test prep</h2>
+    <div class="st-grid">
+      <button type="button" class="st-card" id="satNavBtn"><span class="st-title">SAT / ACT Prep</span><span class="st-desc">Practice for the SAT and ACT.</span></button>
+    </div>
+  </section>
+  <section class="st-group" aria-label="Progress and rewards">
+    <h2 class="st-group-title">Progress and rewards</h2>
+    <div class="st-grid">
+      <button type="button" class="st-card" id="activityNavBtn"><span class="st-title">Activity</span><span class="st-desc">What you've studied recently.</span></button>
+      <button type="button" class="st-card" data-tool="achievementsNavBtn"><span class="st-title">Achievements</span><span class="st-desc">Your streak, points and badges.</span></button>
+      <button type="button" class="st-card" id="leaderboardNavBtn"><span class="st-title">Leaderboard</span><span class="st-desc">See how this week is going.</span></button>
+      <button type="button" class="st-card" id="certsNavBtn"><span class="st-title">Certificates</span><span class="st-desc">Certificates for courses you finish.</span></button>
+      <button type="button" class="st-card" id="shopNavBtn"><span class="st-title">Rewards Shop</span><span class="st-desc">Spend the points you've earned.</span></button>
+      <button type="button" class="st-card" id="referralNavBtn"><span class="st-title">Invite Friends</span><span class="st-desc">Share Atrium with a friend.</span></button>
+    </div>
+  </section>
+</div>
+
 <div id="favoritesPage" class="curr-page hidden">
   <button class="back-btn" id="favBack">← Back</button>
   <header class="curr-hero">
@@ -2874,6 +2916,7 @@
 <script src="/tokens.js"></script>
 <script src="/admin.js"></script>
 <script src="/favorites.js"></script>
+<script src="/study-tools.js"></script>
 <script src="/gamification.js"></script>
 <script src="/survey.js"></script>
 <script src="/photoatrium.js"></script>
