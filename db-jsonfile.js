@@ -91,6 +91,14 @@ async function getUser(id) {
   return state.users.find(u => u.id === id) || null;
 }
 
+async function findUserIdByReferralCode(code) {
+  load();
+  for (const [uid, keys] of Object.entries(state.progress || {})) {
+    if (keys && keys.refcode_v1 && keys.refcode_v1.code === String(code)) return uid;
+  }
+  return null;
+}
+
 async function findUserByLinkCode(code) {
   load();
   code = normaliseLinkCode(code);
@@ -214,7 +222,7 @@ async function grantConsent(studentUserId) {
 const CODE_TTL_MS = 15 * 60 * 1000;
 
 function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(require('crypto').randomInt(100000, 1000000));
 }
 
 async function createCode(email) {
@@ -357,8 +365,14 @@ async function approveLink(linkId, approverUserId) {
   link.status = 'active';
   link.confirmed_at = new Date().toISOString();
   save();
-  // Approval alone never grants parental consent (see recordParentalConsent).
-  return { ok: true, link };
+  // Approval alone never grants parental consent (see recordParentalConsent);
+  // a parent who already signed is confirmed by the child here.
+  let consentGranted = false;
+  if (approverUserId === link.student_user_id
+      && (state.consents || []).some(c => c.parent_user_id === link.parent_user_id && c.student_user_id === link.student_user_id && !c.revoked_at)) {
+    await grantConsent(link.student_user_id); consentGranted = true;
+  }
+  return { ok: true, link, consentGranted };
 }
 
 async function rejectLink(linkId, requestingUserId) {
@@ -738,12 +752,14 @@ async function recordParentalConsent(parentUserId, studentUserId, { signerName, 
   if (!student || student.role !== 'student') return { ok: false, reason: 'not-found' };
   const link = state.links.find(l => l.parent_user_id === parentUserId && l.student_user_id === studentUserId);
   if (!link || link.status === 'rejected') return { ok: false, reason: 'not-linked' };
+  const childConfirmed = link.status === 'active' || link.initiated_by_user_id === studentUserId;
   if (!Array.isArray(state.consents)) state.consents = [];
   state.consents.push({
     id: crypto.randomUUID(), parent_user_id: parentUserId, student_user_id: studentUserId,
     signer_name: String(signerName).slice(0, 200), notice_version: String(noticeVersion).slice(0, 40),
     ip: ip || null, user_agent: userAgent || null, created_at: new Date().toISOString(), revoked_at: null,
   });
+  if (!childConfirmed) { save(); return { ok: true, awaitingChild: true }; }
   link.status = 'active';
   link.confirmed_at = link.confirmed_at || new Date().toISOString();
   save();
@@ -1243,7 +1259,7 @@ async function removeFavorite(userId, courseId, bookId) {
 
 module.exports = {
   backend: 'jsonfile',
-  findUser, getUser, findUserByLinkCode, upsertUser, markVerified,
+  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, upsertUser, markVerified,
   updateUserProfile, grantConsent,
   setStripeCustomerId, findUserByStripeCustomerId, updateSubscription,
   createCode, verifyCode, clearCodes,

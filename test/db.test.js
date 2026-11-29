@@ -171,23 +171,40 @@ test('under-13 consent comes only from the parent signing the notice, not from l
   assert.equal(linked[0].id, student.id);
 });
 
-test('signing consent activates a pending parent-initiated link', async () => {
+test('a parent who used the child\'s code needs the child to confirm before consent unlocks', async () => {
   const student = await db.upsertUser('kid9@example.com', 'student');
   await db.updateUserProfile(student.id, { age: 9 });
   const parent = await db.upsertUser('dad9@example.com', 'parent');
-  await db.createLinkFromCode(parent.id, student.link_code);
+  const link = await db.createLinkFromCode(parent.id, student.link_code);
   const r = await db.recordParentalConsent(parent.id, student.id, { signerName: 'Dad', noticeVersion: 'v' });
   assert.equal(r.ok, true);
-  const linked = await db.listLinkedStudents(parent.id);
-  assert.equal(linked[0].link_status, 'active');
+  assert.equal(r.awaitingChild, true, 'a code alone is not enough');
+  assert.equal((await db.listLinkedStudents(parent.id))[0].link_status, 'pending');
+  assert.ok(!(await db.getUser(student.id)).consent_granted_at, 'still locked');
+  const ok = await db.approveLink(link.link.id, student.id);
+  assert.equal(ok.consentGranted, true);
+  assert.equal((await db.listLinkedStudents(parent.id))[0].link_status, 'active');
+  assert.ok((await db.getUser(student.id)).consent_granted_at, 'unlocked once the child confirms');
+});
+
+test('a stranger with the code who signs consent never unlocks the child if the child says no', async () => {
+  const student = await db.upsertUser('kid9b@example.com', 'student');
+  await db.updateUserProfile(student.id, { age: 10 });
+  const stranger = await db.upsertUser('stranger9b@example.com', 'parent');
+  const link = await db.createLinkFromCode(stranger.id, student.link_code);
+  await db.recordParentalConsent(stranger.id, student.id, { signerName: 'X', noticeVersion: 'v' });
+  await db.rejectLink(link.link.id, student.id);
+  assert.ok(!(await db.getUser(student.id)).consent_granted_at);
+  assert.equal((await db.recordParentalConsent(stranger.id, student.id, { signerName: 'X', noticeVersion: 'v' })).ok, false);
 });
 
 test('revoking consent deletes the child account but keeps the consent record', async () => {
   const student = await db.upsertUser('kid10@example.com', 'student');
   await db.updateUserProfile(student.id, { age: 11 });
   const parent = await db.upsertUser('mom10@example.com', 'parent');
-  await db.createLinkFromCode(parent.id, student.link_code);
+  const link = await db.createLinkFromCode(parent.id, student.link_code);
   await db.recordParentalConsent(parent.id, student.id, { signerName: 'Mom', noticeVersion: 'v' });
+  await db.approveLink(link.link.id, student.id);
   const other = await db.upsertUser('other10@example.com', 'parent');
   assert.equal((await db.revokeParentalConsent(other.id, student.id)).ok, false, 'only the linked parent can revoke');
   assert.equal((await db.revokeParentalConsent(parent.id, student.id)).ok, true);

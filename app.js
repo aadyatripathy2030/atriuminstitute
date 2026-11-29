@@ -145,7 +145,49 @@ function mdToHtml(md) {
   // Tag Photomath-style *Why?* annotation paragraphs with a CSS class.
   h = h.replace(/<p><em>(Why\?[^<]*)<\/em><\/p>/gi, '<p class="why-annotation"><em>$1</em></p>');
 
-  return h;
+  return sanitizeAiHtml(h);
+}
+
+// AI text can carry HTML (by accident, or because a pasted "problem" told
+// the model to output some). Keep only formatting and drawing tags, and drop
+// every event handler, script, frame and script: link. Parsed inside a
+// <template>, so nothing in it runs or loads while being checked.
+const AI_HTML_TAGS = new Set(('p br hr strong b em i u s sub sup small mark h1 h2 h3 h4 h5 h6 ul ol li ' +
+  'table thead tbody tfoot tr th td caption pre code blockquote span div a ' +
+  'svg g path line rect circle ellipse polygon polyline text tspan defs marker title desc ' +
+  'lineargradient radialgradient stop pattern clippath use').split(' '));
+const AI_HTML_DROP = new Set('script style iframe frame frameset object embed link meta base form input button textarea select option template noscript foreignobject animate animatetransform animatemotion set audio video source img image math'.split(' '));
+function sanitizeAiHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const walk = (node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 8) { child.remove(); continue; } // comments
+      if (child.nodeType !== 1) continue;
+      const tag = child.localName.toLowerCase();
+      if (AI_HTML_DROP.has(tag)) { child.remove(); continue; }
+      if (!AI_HTML_TAGS.has(tag)) { // unknown tag: keep its text, lose the tag
+        walk(child);
+        child.replaceWith(...Array.from(child.childNodes));
+        continue;
+      }
+      for (const attr of Array.from(child.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = attr.value.trim().toLowerCase().replace(/[\s\u0000-\u001f]/g, '');
+        const isLink = name === 'href' || name === 'xlink:href' || name === 'src' || name === 'action' || name === 'formaction';
+        if (name.startsWith('on')
+            || (isLink && !(val.startsWith('#') || (tag === 'a' && /^https?:/.test(val))))
+            || (name === 'style' && /url\(|expression|javascript:|@import/.test(val))
+            || /^(javascript|vbscript|data):/.test(val)) {
+          child.removeAttribute(attr.name);
+        }
+      }
+      if (tag === 'a') { child.setAttribute('rel', 'noopener noreferrer'); child.setAttribute('target', '_blank'); }
+      walk(child);
+    }
+  };
+  walk(tpl.content);
+  return tpl.innerHTML;
 }
 function escapeHtml(s) { return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 // For values placed inside a double- or single-quoted HTML attribute.
@@ -1992,6 +2034,12 @@ async function renderCachedLesson(panel, book, section, sIdx, forceRegenerate) {
       body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
+    // A fresh, personal rewrite is a Pro feature: offer Pro and put the
+    // shared lesson back instead of showing an error.
+    if (forceRegenerate && (res.status === 402 || res.status === 429)) {
+      if (res.status === 402 && typeof window.openUpgradeModal === 'function') window.openUpgradeModal();
+      return renderCachedLesson(panel, book, section, sIdx, false);
+    }
     if (!res.ok) throw new Error(data.error || `Lesson load failed (${res.status})`);
     steps = parseLessonSteps(data.content || '');
   } catch (e) {

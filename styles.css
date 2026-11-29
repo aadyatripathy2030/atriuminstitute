@@ -8586,3 +8586,10 @@ html.js-reveal .lp-dash .lp-bar-row:nth-child(3) i { transition-delay: 400ms; }
 .pricing-page .about-hero { max-width: 712px; margin-left: auto; margin-right: auto; }
 .pricing-page .pricing-page-body { padding: 0; background: none; }
 .pricing-page .pricing-page-more { max-width: 720px; margin: 28px auto 48px; padding: 0 16px; text-align: center; color: var(--text-soft); font-size: 14px; }
+
+/* Under-13 consent gate: confirm the parent who entered your code */
+.consent-requests { margin: 18px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; text-align: left; }
+.consent-requests h3 { font-size: 16px; margin-bottom: 6px; }
+.consent-requests-note { font-size: 13px; color: var(--text-soft); margin-bottom: 12px; }
+.consent-request { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consent-request-email { flex: 1 1 100%; font-weight: 600; word-break: break-all; }

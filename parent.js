@@ -520,14 +520,14 @@
     setConsentError('');
     try {
       const cfg = await fetchJSON('/api/config');
-      await postJSON('/api/parent/consent', {
+      const r = await postJSON('/api/parent/consent', {
         studentId: consentFor.id,
         agree: el('consentAgree').checked,
         signerName: el('consentSigner').value,
         noticeVersion: cfg.consent_notice_version,
       });
       closeConsentModal();
-      setLinkError('Consent recorded. Your child\'s account is unlocked.', 'ok');
+      setLinkError(r && r.awaitingChild ? r.message : 'Consent recorded. Your child\'s account is unlocked.', 'ok');
       await renderStudentList();
     } catch (err) {
       setConsentError(err.message);

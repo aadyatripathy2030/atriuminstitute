@@ -170,7 +170,7 @@ async function grantConsent(studentUserId) {
 const CODE_TTL_MS = 15 * 60 * 1000;
 
 function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(require('crypto').randomInt(100000, 1000000));
 }
 
 async function createCode(email) {
@@ -240,6 +240,12 @@ async function deleteSession(token) {
 async function getProgress(userId, key) {
   const rows = await q('select data from progress where user_id = $1 and key = $2 limit 1', [userId, key]);
   return rows[0] ? rows[0].data : null;
+}
+
+// Referral codes live in the KV store under 'refcode_v1' ({ code }).
+async function findUserIdByReferralCode(code) {
+  const rows = await q(`select user_id from progress where key = 'refcode_v1' and data->>'code' = $1 limit 1`, [String(code)]);
+  return rows[0] ? rows[0].user_id : null;
 }
 
 async function getAllProgress(userId) {
@@ -329,8 +335,17 @@ async function approveLink(linkId, approverUserId) {
     [linkId],
   );
   // Approval alone never grants parental consent: under COPPA that has to
-  // be the parent's signed consent (recordParentalConsent below).
-  return { ok: true, link: updated[0] };
+  // be the parent's signed consent (recordParentalConsent below). If that
+  // parent already signed and the child is now confirming them, unlock.
+  let consentGranted = false;
+  if (approverUserId === link.student_user_id) {
+    const signed = await q(
+      `select 1 from parental_consents where parent_user_id = $1 and student_user_id = $2 and revoked_at is null limit 1`,
+      [link.parent_user_id, link.student_user_id],
+    );
+    if (signed.length) { await grantConsent(link.student_user_id); consentGranted = true; }
+  }
+  return { ok: true, link: updated[0], consentGranted };
 }
 
 // Either side can reject a pending invitation. After rejection, the
@@ -1927,16 +1942,21 @@ async function recordParentalConsent(parentUserId, studentUserId, { signerName, 
   if (!parent || parent.role !== 'parent') return { ok: false, reason: 'not-parent' };
   if (!student || student.role !== 'student') return { ok: false, reason: 'not-found' };
   const link = (await q(
-    `select id, status from parent_student_links where parent_user_id = $1 and student_user_id = $2 limit 1`,
+    `select id, status, initiated_by_user_id from parent_student_links where parent_user_id = $1 and student_user_id = $2 limit 1`,
     [parentUserId, studentUserId],
   ))[0];
   if (!link || link.status === 'rejected') return { ok: false, reason: 'not-linked' };
+  // The child must have chosen this parent: either the child approved the
+  // link, or the child started it. A link the parent started from a code
+  // alone (codes get shared) waits for the child to confirm on their screen.
+  const childConfirmed = link.status === 'active' || link.initiated_by_user_id === studentUserId;
   await q(
     `insert into parental_consents (parent_user_id, student_user_id, signer_name, notice_version, ip, user_agent)
      values ($1, $2, $3, $4, $5, $6)`,
     [parentUserId, studentUserId, String(signerName).slice(0, 200), String(noticeVersion).slice(0, 40),
       ip ? String(ip).slice(0, 64) : null, userAgent ? String(userAgent).slice(0, 300) : null],
   );
+  if (!childConfirmed) return { ok: true, awaitingChild: true };
   await q(
     `update parent_student_links set status = 'active', confirmed_at = coalesce(confirmed_at, now()) where id = $1`,
     [link.id],
@@ -2493,7 +2513,7 @@ async function getBehaviorSummary(userId) {
 
 module.exports = {
   backend: 'postgres',
-  findUser, getUser, findUserByLinkCode, upsertUser, markVerified,
+  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, upsertUser, markVerified,
   updateUserProfile, grantConsent,
   recordParentalConsent, listParentalConsents, revokeParentalConsent, exportUserData, purgeExpiredData, RETENTION,
   setStripeCustomerId, findUserByStripeCustomerId, updateSubscription,

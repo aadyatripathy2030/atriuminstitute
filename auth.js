@@ -850,6 +850,54 @@
     }
     const nameEl = el('consentName');
     if (nameEl) nameEl.textContent = (user && user.email) ? user.email.split('@')[0] : 'friend';
+    renderConsentRequests();
+  }
+
+  // Under-13: a parent who entered this child's code shows up here, and the
+  // child confirms them. Consent only unlocks the account once the child
+  // has confirmed, so a stranger who got hold of the code can't.
+  async function renderConsentRequests() {
+    const box = el('consentRequests');
+    if (!box) return;
+    let rows = [];
+    try {
+      const r = await fetch('/api/me/links/pending', { credentials: 'same-origin' });
+      if (r.ok) rows = ((await r.json()).pending || []).filter(p => p.initiated_by_role === 'parent');
+    } catch (_) { /* leave empty */ }
+    box.textContent = '';
+    if (!rows.length) { hide(box); return; }
+    const h = document.createElement('h3');
+    h.textContent = 'Is this your parent or guardian?';
+    const note = document.createElement('p');
+    note.className = 'consent-requests-note';
+    note.textContent = 'Only choose Yes if this is the email of your parent or guardian. If you don\'t know it, choose No and ask them.';
+    box.append(h, note);
+    rows.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'consent-request';
+      const who = document.createElement('div');
+      who.className = 'consent-request-email';
+      who.textContent = p.initiated_by_email || 'A parent account';
+      const yes = document.createElement('button');
+      yes.type = 'button'; yes.className = 'cta-primary'; yes.textContent = 'Yes, that\'s my parent';
+      const no = document.createElement('button');
+      no.type = 'button'; no.className = 'cta-secondary'; no.textContent = 'No';
+      const act = async (kind) => {
+        yes.disabled = no.disabled = true;
+        try {
+          const r = await fetch(`/api/me/links/${encodeURIComponent(p.id)}/${kind}`, { method: 'POST', credentials: 'same-origin' });
+          const d = await r.json().catch(() => ({}));
+          if (kind === 'approve' && d.consentGranted) { handleConsentRefresh(); return; }
+          if (kind === 'approve') note.textContent = 'Thanks. Your account unlocks as soon as they sign the consent notice on their dashboard.';
+        } catch (_) { /* try again */ }
+        renderConsentRequests();
+      };
+      yes.addEventListener('click', () => act('approve'));
+      no.addEventListener('click', () => act('reject'));
+      row.append(who, yes, no);
+      box.appendChild(row);
+    });
+    show(box);
   }
 
   // -------- Per-user progress sync --------
@@ -1060,6 +1108,8 @@
     setNavSignedIn(user);
     if (user.consent_granted_at) {
       enterAppAfterAuth(user);
+    } else {
+      renderConsentRequests();
     }
   }
 

@@ -233,17 +233,19 @@ async function sendStudentReminder(user, opts = {}) {
 
 // ---------- Parent weekly digest ----------
 
+function escHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
 function parentDigestHtml({ name, studentSummaries, unsubUrl }) {
-  const greeting = name ? `Hi ${name},` : 'Hi there,';
+  const greeting = name ? `Hi ${escHtml(name)},` : 'Hi there,';
   let rows = '';
   if (studentSummaries.length === 0) {
     rows = `<p style="color:#4B567C">No activity to report this week.</p>`;
   } else {
     rows = studentSummaries.map(s => `
       <div style="border:1px solid #E1E6F5;border-radius:10px;padding:14px;margin-bottom:10px">
-        <div style="font-weight:600;margin-bottom:6px">${s.name}</div>
+        <div style="font-weight:600;margin-bottom:6px">${escHtml(s.name)}</div>
         <div style="color:#0B1640;font-size:14px">${s.quizzesPassed} quizzes passed, ${s.quizzesFailed} did not pass.</div>
-        ${s.weakTopics.length ? `<div style="color:#4B567C;font-size:13px;margin-top:6px">Weak topics: ${s.weakTopics.join(', ')}</div>` : ''}
+        ${s.weakTopics.length ? `<div style="color:#4B567C;font-size:13px;margin-top:6px">Weak topics: ${escHtml(s.weakTopics.join(', '))}</div>` : ''}
       </div>
     `).join('');
   }

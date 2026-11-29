@@ -58,8 +58,112 @@ const AI_BILLING_KEY = 'ai_billing_v1';
 // calls the model (Max chat, hints, mistake walk-throughs, AI flashcards,
 // Snap & Solve, study plans) is Pro.
 const FREE_AI_INTENTS = new Set(['grade', 'recommendation', 'activity_summary']);
-const FREE_AI_MODEL = 'claude-haiku-4-5-20251001';
-const FREE_AI_MAX_TOKENS = 1000;
+
+// Per-feature limits for /api/claude, set on the server. `maxTokens` caps
+// the reply; `maxInputChars` caps the text sent in (older chat turns are
+// dropped first); `allowContext` lets the page add a short context note to
+// the system prompt. Features not listed here can't be called.
+const AI_FAST = 'claude-haiku-4-5-20251001';
+const AI_SMART = 'claude-sonnet-4-5-20250929';
+const AI_POLICY = {
+  chat:               { model: AI_SMART, maxTokens: 1500, maxInputChars: 24000, allowContext: true },
+  hint:               { model: AI_FAST,  maxTokens: 700,  maxInputChars: 6000 },
+  mistake:            { model: AI_SMART, maxTokens: 1200, maxInputChars: 10000, allowContext: true },
+  flashcards:         { model: AI_FAST,  maxTokens: 1800, maxInputChars: 3000 },
+  'essay-grade':      { model: AI_SMART, maxTokens: 1600, maxInputChars: 30000 },
+  'sat-practice':     { model: AI_SMART, maxTokens: 3000, maxInputChars: 3000 },
+  'placement-test':   { model: AI_SMART, maxTokens: 4000, maxInputChars: 3000 },
+  'learning-path':    { model: AI_SMART, maxTokens: 1200, maxInputChars: 4000 },
+  'topic-quiz':       { model: AI_SMART, maxTokens: 3000, maxInputChars: 3000 },
+  'gen-questions':    { model: AI_SMART, maxTokens: 3500, maxInputChars: 12000 },
+  'gen-sections':     { model: AI_SMART, maxTokens: 8000, maxInputChars: 12000 },
+  'gen-cumulative':   { model: AI_SMART, maxTokens: 6000, maxInputChars: 12000 },
+  grade:              { model: AI_FAST,  maxTokens: 200,  maxInputChars: 4000 },
+  recommendation:     { model: AI_SMART, maxTokens: 400,  maxInputChars: 4000 },
+  activity_summary:   { model: AI_FAST,  maxTokens: 400,  maxInputChars: 6000 },
+};
+
+// Text-only messages, user/assistant turns, at most 40 of them and
+// `maxChars` of text in total. Long chats lose their oldest turns.
+function cleanAiMessages(messages, maxChars) {
+  if (!Array.isArray(messages) || !messages.length) return { error: 'No message to send.' };
+  const out = [];
+  for (const m of messages.slice(-40)) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) return { error: 'Bad message.' };
+    let text;
+    if (typeof m.content === 'string') text = m.content;
+    else if (Array.isArray(m.content)) {
+      if (!m.content.every(b => b && b.type === 'text' && typeof b.text === 'string')) return { error: 'Only text can be sent.' };
+      text = m.content.map(b => b.text).join('\n');
+    } else return { error: 'Bad message.' };
+    out.push({ role: m.role, content: text });
+  }
+  let chars = out.reduce((n, m) => n + m.content.length, 0);
+  while (chars > maxChars && out.length > 1) chars -= out.shift().content.length;
+  while (out.length && out[0].role !== 'user') chars -= out.shift().content.length;
+  if (!out.length) return { error: 'No message to send.' };
+  if (chars > maxChars) return { error: 'That message is too long. Try a shorter one.' };
+  return { messages: out, chars };
+}
+
+// Worst-case dollar cost of a call (about 3.5 characters per token).
+function estimateAiCost(model, inputChars, maxTokens) {
+  return computeCost(model, { input_tokens: Math.ceil(inputChars / 3.5), output_tokens: maxTokens });
+}
+
+// ---- AI spending limits (in memory; reset at UTC midnight and on restart) ----
+// AI_FREE_DAILY_USD       free features (grading etc.) per account per day
+// AI_SITE_FREE_DAILY_USD  free features, whole site, per day
+// AI_SITE_DAILY_USD       every AI call on the site, per day (hard stop)
+const AI_FREE_DAILY_USD = Number(process.env.AI_FREE_DAILY_USD) || 0.5;
+const AI_SITE_FREE_DAILY_USD = Number(process.env.AI_SITE_FREE_DAILY_USD) || 25;
+const AI_SITE_DAILY_USD = Number(process.env.AI_SITE_DAILY_USD) || 300;
+const AI_MAX_CONCURRENT = 3;
+const aiSpend = { day: '', site: 0, siteFree: 0, users: new Map() };
+const aiInflight = new Map(); // userId -> { n, usd }
+let aiInflightUsd = 0;
+function rollAiDay() {
+  const d = new Date().toISOString().slice(0, 10);
+  if (aiSpend.day !== d) { aiSpend.day = d; aiSpend.site = 0; aiSpend.siteFree = 0; aiSpend.users.clear(); }
+}
+function reservedFor(userId) { const r = aiInflight.get(userId); return r ? r.usd : 0; }
+// Hold a call's worst-case cost until it finishes. Returns the release.
+function aiReserve(userId, usd) {
+  const r = aiInflight.get(userId) || { n: 0, usd: 0 };
+  r.n++; r.usd += usd; aiInflightUsd += usd; aiInflight.set(userId, r);
+  let done = false;
+  return () => {
+    if (done) return; done = true;
+    r.n--; r.usd -= usd; aiInflightUsd -= usd;
+    if (r.n <= 0) aiInflight.delete(userId);
+  };
+}
+// Returns a message when this call must not go ahead, else null.
+function aiSpendBlock(userId, estUsd, isFree) {
+  rollAiDay();
+  if (aiSpend.site + aiInflightUsd + estUsd > AI_SITE_DAILY_USD) {
+    console.warn('AI site daily limit reached:', aiSpend.site.toFixed(2));
+    return 'Max is taking a break for the rest of the day. Please try again tomorrow.';
+  }
+  const r = aiInflight.get(userId);
+  if (r && r.n >= AI_MAX_CONCURRENT) return 'Too many AI requests at once. Wait for the last one to finish.';
+  if (isFree) {
+    if (aiSpend.siteFree + estUsd > AI_SITE_FREE_DAILY_USD) return 'AI grading is busy today. Your answers are checked against the answer key instead.';
+    if ((aiSpend.users.get(userId) || 0) + reservedFor(userId) + estUsd > AI_FREE_DAILY_USD) {
+      return "You've used today's free AI. It resets at midnight UTC.";
+    }
+  }
+  return null;
+}
+function noteAiSpend(entry) {
+  if (!entry || !Number.isFinite(entry.costUsd) || entry.costUsd <= 0) return;
+  rollAiDay();
+  aiSpend.site += entry.costUsd;
+  if (FREE_AI_INTENTS.has(entry.intent)) {
+    aiSpend.siteFree += entry.costUsd;
+    if (entry.userId) aiSpend.users.set(entry.userId, (aiSpend.users.get(entry.userId) || 0) + entry.costUsd);
+  }
+}
 
 // Ledger writes for one user run one at a time, so two AI calls finishing
 // together (or a webhook arriving mid-update) can't overwrite each other.
@@ -80,6 +184,7 @@ function withLedgerLock(userId, fn) {
 // starts, overage left from earlier months is charged on its own invoice, so
 // yearly subscribers are billed monthly too.
 function recordAiUsage(entry) {
+  noteAiSpend(entry);
   const p = db.recordAiUsage(entry);
   if (entry && entry.userId && Number.isFinite(entry.costUsd) && entry.costUsd > 0
       && !FREE_AI_INTENTS.has(entry.intent) && stripeLib.isConfigured()) {
@@ -105,7 +210,12 @@ function recordAiUsage(entry) {
 
 // Pro gate for AI features. Returns null when the call may go ahead, or
 // { status, body } to send back. Open access while the paywall is off.
-async function proAiBlock(u) {
+async function proAiBlock(u, estUsd) {
+  const est = Number.isFinite(estUsd) ? estUsd : 0.05;
+  if (u) {
+    const site = aiSpendBlock(u.id, est, false);
+    if (site) return { status: 429, error: site, code: 'ai_limit' };
+  }
   if (!stripeLib.isConfigured()) return null;
   if (!u) return { status: 401, error: 'Sign in to use this.', code: 'signin_required' };
   if (!stripeLib.isActiveStatus(u.subscription_status)) {
@@ -113,7 +223,9 @@ async function proAiBlock(u) {
   }
   const ledger = await db.getProgress(u.id, AI_BILLING_KEY);
   const a = billingLib.allowance(ledger, { trialing: u.subscription_status === 'trialing' });
-  if (a.blocked) {
+  // Include calls still running and this one's worst case, so a burst of
+  // parallel requests can't run past the limit.
+  if (a.blocked || a.usedUsd + reservedFor(u.id) + est > a.limitUsd) {
     const msg = u.subscription_status === 'trialing'
       ? `You've used the $${a.includedUsd} of AI included in your free trial this month. AI features come back on the 1st, or when your paid plan starts.`
       : `You've reached this month's AI limit ($${a.includedUsd} included plus $${a.overageCapUsd} extra). AI features come back on the 1st.`;
@@ -230,14 +342,29 @@ function ipOf(req) {
   const v = src === 'socket' ? req.socket.remoteAddress : String(req.headers[src]);
   return (v || 'unknown').trim();
 }
-function rateLimitCheck(key, limit = RATE_LIMIT_PER_HOUR) {
+// Rate-limit key for an address. One IPv6 customer usually holds a whole /64
+// (18 quintillion addresses), so IPv6 is limited per /64, not per address.
+function ipKey(req) {
+  const ip = ipOf(req).replace(/^::ffff:/, '');
+  if (!ip.includes(':')) return ip;
+  const parts = ip.split('%')[0].split(':');
+  const gap = parts.indexOf('');
+  if (gap !== -1) { // expand "::" so the first four groups are real
+    const fill = 8 - parts.filter(p => p !== '').length;
+    parts.splice(gap, parts.lastIndexOf('') - gap + 1, ...Array(fill).fill('0'));
+  }
+  return parts.slice(0, 4).join(':') + '::/64';
+}
+let lastBucketSweep = 0;
+function rateLimitCheck(key, limit = RATE_LIMIT_PER_HOUR, windowMs = 60 * 60 * 1000) {
   const now = Date.now();
-  if (ipBuckets.size > 50000) {
+  if (now - lastBucketSweep > 60 * 1000 || ipBuckets.size > 50000) {
+    lastBucketSweep = now;
     for (const [k, v] of ipBuckets) if (v.resetAt <= now) ipBuckets.delete(k);
   }
   let b = ipBuckets.get(key);
   if (!b || b.resetAt <= now) {
-    b = { count: 0, resetAt: now + 60*60*1000 };
+    b = { count: 0, resetAt: now + windowMs };
     ipBuckets.set(key, b);
   }
   b.count++;
@@ -255,7 +382,7 @@ function nextUtcMidnight() {
 // lesson and quiz generation): the same per-student hourly limit and the
 // same daily budget, so no single endpoint can run up the bill.
 function aiAllowance(req, res, u) {
-  const key = u ? 'user:' + u.id : 'ip:' + ipOf(req);
+  const key = u ? 'user:' + u.id : 'ip:' + ipKey(req);
   if (!rateLimitCheck(key)) { json(res, 429, { error: `You've hit the limit of ${RATE_LIMIT_PER_HOUR} AI requests an hour. Try again later.` }); return false; }
   if (!budgetCheck('general')) { json(res, 429, { error: "The site has hit today's AI limit. It resets at midnight UTC." }); return false; }
   return true;
@@ -271,7 +398,8 @@ function budgetCheck(kind = 'general') {
 const VALID_ROLES = ['student', 'parent'];
 
 function isValidEmail(e) {
-  return typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length < 200;
+  // Length first: the pattern backtracks badly on very long input.
+  return typeof e === 'string' && e.length < 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 }
 
 function isValidRole(r) {
@@ -302,6 +430,14 @@ async function handleSignupOrLogin(req, res) {
   //  - Block sign-in attempts when no account exists for that email
   //    (otherwise the upsert would silently create one and the user
   //    would never notice the typo).
+  // Each code allows only a few guesses, so cap how many codes can be sent:
+  // otherwise "request a code, guess 5 times, repeat" would still work.
+  // Checked before anything is stored, so a flood of requests creates nothing.
+  const sendKey = String(body.email).trim().toLowerCase();
+  if (!rateLimitCheck('code-send:email:' + sendKey, CODE_SENDS_PER_HOUR)
+      || !rateLimitCheck('code-send:ip:' + ipKey(req), CODE_SENDS_PER_HOUR_PER_IP)) {
+    return json(res, 429, { error: 'Too many codes requested. Wait a while and try again.' });
+  }
   const existingBefore = await db.findUser(body.email);
   if (mode === 'signin' && !existingBefore) {
     return json(res, 404, {
@@ -317,13 +453,14 @@ async function handleSignupOrLogin(req, res) {
   const wasExisting = !!existingBefore;
 
   // Stash optional first-signup metadata for /verify to apply atomically.
+  // Only for a brand-new (never verified) account signing up.
   cleanupPendingMeta();
-  pendingSignupMeta.set(user.email, {
+  if (mode === 'signup' && !(existingBefore && existingBefore.verified)) pendingSignupMeta.set(user.email, {
     age: typeof body.age === 'number' ? body.age : null,
     gradeLevel: (typeof body.gradeLevel === 'number' && body.gradeLevel >= 1 && body.gradeLevel <= 12)
       ? Math.floor(body.gradeLevel) : null,
-    country: typeof body.country === 'string' ? body.country : (typeof body.state === 'string' ? body.state : null),
-    linkCode: typeof body.linkCode === 'string' ? body.linkCode : null,
+    country: typeof body.country === 'string' ? body.country.slice(0, 64) : (typeof body.state === 'string' ? body.state.slice(0, 64) : null),
+    linkCode: typeof body.linkCode === 'string' ? body.linkCode.slice(0, 16) : null,
     referralCode: typeof body.referralCode === 'string' ? body.referralCode.slice(0, 32) : null,
     schoolName: typeof body.schoolName === 'string' ? body.schoolName.slice(0, 200) : null,
     schoolDistrict: typeof body.schoolDistrict === 'string' ? body.schoolDistrict.slice(0, 200) : null,
@@ -332,13 +469,6 @@ async function handleSignupOrLogin(req, res) {
     expiresAt: Date.now() + PENDING_META_TTL_MS,
   });
 
-  // Each code allows only a few guesses, so cap how many codes can be sent:
-  // otherwise "request a code, guess 5 times, repeat" would still work.
-  const sendKey = String(user.email).trim().toLowerCase();
-  if (!rateLimitCheck('code-send:email:' + sendKey, CODE_SENDS_PER_HOUR)
-      || !rateLimitCheck('code-send:ip:' + ipOf(req), CODE_SENDS_PER_HOUR_PER_IP)) {
-    return json(res, 429, { error: 'Too many codes requested. Wait a while and try again.' });
-  }
   const code = await db.createCode(user.email);
   codeGuesses.delete(sendKey);
   try {
@@ -390,6 +520,10 @@ function userPublic(u) {
 // admin label, and apply first-signup details (age, grade, link code,
 // referral). Returns the updated user.
 async function completeSignIn(user, meta) {
+  // Sign-up details only ever apply to an account's very first sign-in, so
+  // nobody can send a request with a victim's email and change their age or
+  // attach a link the next time the victim signs in.
+  const firstSignIn = !user.verified;
   await db.markVerified(user.id);
 
   // The owner account gets the admin flag once its login is confirmed (here,
@@ -411,7 +545,7 @@ async function completeSignIn(user, meta) {
   // Apply any first-signup metadata that the user sent on /signup. Done after
   // verification so an attacker who guesses an email can't poison a real
   // user's age / state / link.
-  if (meta) {
+  if (meta && firstSignIn) {
     // Data minimisation for under-13s: until a parent consents we keep only
     // what's needed to run the consent process (email, age, country, grade).
     if (typeof meta.age === 'number' && meta.age < 13) {
@@ -443,7 +577,11 @@ async function completeSignIn(user, meta) {
       try {
         const already = await db.getProgress(user.id, REFERRAL_KEY);
         if (!already || !already.referredBy) {
-          const referrer = await db.findUserByLinkCode(meta.referralCode);
+          // New-style referral codes (R...) are separate from link codes, so
+          // sharing a referral link never hands out the code that links a
+          // parent account to a child. Older links used the link code.
+          const refId = /^R[A-Z0-9]{9}$/.test(meta.referralCode) ? await db.findUserIdByReferralCode(meta.referralCode) : null;
+          const referrer = refId ? await db.getUser(refId) : await db.findUserByLinkCode(meta.referralCode);
           if (referrer && referrer.id !== user.id) {
             await db.setProgress(user.id, REFERRAL_KEY, { referredBy: referrer.id, at: Date.now() });
             const rref = (await db.getProgress(referrer.id, REFERRAL_KEY)) || {};
@@ -467,7 +605,7 @@ async function handleVerify(req, res) {
   // A 6-digit code can't survive unlimited guessing: after a few wrong
   // tries the code is thrown away and a new one has to be requested.
   const guessKey = String(body.email).trim().toLowerCase();
-  if (!rateLimitCheck('code-verify:ip:' + ipOf(req), CODE_VERIFIES_PER_HOUR_PER_IP)) {
+  if (!rateLimitCheck('code-verify:ip:' + ipKey(req), CODE_VERIFIES_PER_HOUR_PER_IP)) {
     return json(res, 429, { error: 'Too many tries. Wait a while and try again.' });
   }
   const result = await db.verifyCode(body.email, body.code);
@@ -580,7 +718,7 @@ const googleBack = (res, params, extraHeaders = {}) => {
 // an age first (the COPPA age screen), exactly as with an emailed code.
 async function handleGoogleStart(req, res) {
   if (!googleEnabled()) return googleBack(res, { google_error: 'off' });
-  if (!rateLimitCheck('google-start:ip:' + ipOf(req), 30)) return googleBack(res, { google_error: 'rate' });
+  if (!rateLimitCheck('google-start:ip:' + ipKey(req), 30)) return googleBack(res, { google_error: 'rate' });
   const q = new URLSearchParams(req.url.split('?')[1] || '');
   const mode = q.get('mode') === 'signup' ? 'signup' : 'signin';
   let meta = null, role = 'student';
@@ -676,7 +814,29 @@ async function handleMe(req, res) {
   const links = u.role === 'parent'
     ? await db.listLinkedStudents(u.id)
     : await db.listLinkedParents(u.id);
-  json(res, 200, { user: userPublic(u), links: links.map(userPublic) });
+  json(res, 200, { user: userPublic(u), links: links.map(linkedPublic) });
+}
+
+// "m***@gmail.com": enough to recognise, not enough to contact.
+function maskEmail(e) {
+  const s = String(e || ''); const at = s.indexOf('@');
+  if (at < 1) return '***';
+  return s[0] + '***' + s.slice(at);
+}
+
+// The other side of a parent/student link. Until the link is approved, only
+// a masked email is shown, so typing someone's code reveals nothing about
+// them. Link codes are never shown for the other person.
+function linkedPublic(row) {
+  const p = userPublic(row);
+  p.link_code = null;
+  p.link_status = row.link_status || null;
+  if (row.link_status !== 'active') {
+    p.email = maskEmail(p.email);
+    p.age = null; p.grade_level = null; p.country = null;
+    p.school_name = null; p.school_district = null; p.state_code = null;
+  }
+  return p;
 }
 
 // Public site config. Anonymous-readable. Currently just exposes whether
@@ -987,8 +1147,8 @@ async function handlePhotoSolve(req, res) {
       max_tokens: 4000,
       temperature: 0.3,
     });
-  } catch (e) {
-    return json(res, 502, { error: 'Could not reach the math solver. Try again in a moment.', detail: e.message });
+  } catch (e) { console.warn("solver failed:", e.message);
+    return json(res, 502, { error: 'Could not reach the math solver. Try again in a moment.' });
   }
 
   if (result.usage) {
@@ -1074,8 +1234,8 @@ async function handlePhotoReSolve(req, res) {
       max_tokens: 4000,
       temperature: 0.3,
     });
-  } catch (e) {
-    return json(res, 502, { error: 'Solver unavailable. Try again.', detail: e.message });
+  } catch (e) { console.warn("solver failed:", e.message);
+    return json(res, 502, { error: 'Solver unavailable. Try again.' });
   }
   if (result.usage) {
     const cost = computeCost(model, result.usage);
@@ -1172,8 +1332,10 @@ async function handleParentAuthoriseReminders(req, res, studentId) {
 async function handleCreateLink(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
+  // Each try can send an email, and codes must not be guessable by brute force.
+  if (!rateLimitCheck('link:' + u.id, 10)) return json(res, 429, { error: 'Too many link attempts. Try again in an hour.' });
   const body = await readJSON(req);
-  const code = body && body.linkCode;
+  const code = body && typeof body.linkCode === 'string' ? body.linkCode.trim().slice(0, 16) : '';
   if (!code) return json(res, 400, { error: 'Link code required.' });
   const result = await db.createLinkFromCode(u.id, code);
   if (!result.ok) {
@@ -1210,7 +1372,7 @@ async function handleCreateLink(req, res) {
     link: result.link,
     pending: result.link.status === 'pending',
     message: result.link.status === 'pending'
-      ? `Invitation sent to ${result.other.email}. The link goes live once they approve it.`
+      ? `Invitation sent to ${maskEmail(result.other.email)}. The link goes live once they approve it.`
       : 'Link created.',
   });
 }
@@ -1330,6 +1492,7 @@ const CLIENT_ACTIVITY_KINDS = new Set([
 async function handleLogClientActivity(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
+  if (!rateLimitCheck('act:' + u.id, 300)) return json(res, 429, { error: 'Too many events.' });
   const body = await readJSON(req);
   if (!body || typeof body.kind !== 'string' || !CLIENT_ACTIVITY_KINDS.has(body.kind)) {
     return json(res, 400, { error: 'Bad payload.' });
@@ -1348,9 +1511,12 @@ async function handleLogClientActivity(req, res) {
   if (typeof meta.correct === 'boolean') safeMeta.correct = meta.correct;
   await db.logActivity(u.id, body.kind, safeMeta);
   // Gamification points (fire-and-forget).
-  if (body.kind === 'lesson_started') _awardPointsAsync(u.id, POINT_VALUES.lesson_started);
+  // Points for these come from the browser, so each kind earns points at
+  // most 20 times a day (no farming the leaderboard with a script).
+  const pointsOk = rateLimitCheck('pts:' + body.kind + ':' + u.id, 20, 24 * 3600 * 1000);
+  if (body.kind === 'lesson_started') { if (pointsOk) _awardPointsAsync(u.id, POINT_VALUES.lesson_started); }
   else if (body.kind === 'hint_used') {
-    _awardPointsAsync(u.id, POINT_VALUES.hint_used);
+    if (pointsOk) _awardPointsAsync(u.id, POINT_VALUES.hint_used);
     if (safeMeta.courseId && safeMeta.bookId && safeMeta.sectionIdx != null) {
       db.incrementHintUsage(u.id, safeMeta.courseId, safeMeta.bookId, safeMeta.sectionIdx, safeMeta.sectionKind || 'section').catch(() => {});
     }
@@ -1467,8 +1633,10 @@ async function handleGetAdaptiveDifficulty(req, res) {
 async function handleBehaviorEvents(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
-  const body = await readBody(req);
-  const { session_id, events } = body;
+  if (!rateLimitCheck('beh:' + u.id, 240)) return json(res, 429, { error: 'Too many events.' });
+  const body = (await readJSON(req)) || {};
+  const session_id = typeof body.session_id === 'string' ? body.session_id.slice(0, 64) : '';
+  const events = Array.isArray(body.events) ? body.events.slice(0, 100) : null;
   if (!session_id || !Array.isArray(events) || !events.length) {
     return json(res, 400, { error: 'session_id and events[] required.' });
   }
@@ -1481,7 +1649,7 @@ async function handleBehaviorEvents(req, res) {
     'section_visit', 'course_visit',
     'tab_blur', 'tab_focus',
   ]);
-  const filtered = events.filter(e => e.event_type && VALID_TYPES.has(e.event_type));
+  const filtered = events.filter(e => e && typeof e === 'object' && VALID_TYPES.has(e.event_type) && JSON.stringify(e).length < 2000);
   if (!filtered.length) return json(res, 200, { accepted: 0 });
 
   await db.insertBehaviorEvents(u.id, session_id, filtered);
@@ -1548,6 +1716,11 @@ async function handleParentConsent(req, res) {
     ip: ipOf(req), userAgent: String(req.headers['user-agent'] || ''),
   });
   if (!r.ok) return json(res, 403, { error: 'Link this student to your account first (enter their link code).' });
+  if (r.awaitingChild) {
+    await db.logActivity(u.id, 'parental_consent_signed_awaiting_child', { studentId: student.id });
+    return json(res, 200, { ok: true, awaitingChild: true,
+      message: 'Consent signed. To finish, your child confirms you on their screen: they sign in and choose "Yes, that\'s my parent". Their account unlocks right then.' });
+  }
   await db.logActivity(student.id, 'parental_consent_granted', {});
   await db.logActivity(u.id, 'parental_consent_granted', { studentId: student.id });
   json(res, 200, { ok: true, student: userPublic(r.student) });
@@ -1618,7 +1791,11 @@ async function handleStudentWeakSections(req, res, studentId) {
 
 async function handleStudentProgress(req, res, studentId) {
   if (!await requireLinkedStudent(req, res, studentId)) return;
-  const progress = await db.getAllProgress(studentId);
+  // Only the learning-progress keys; billing, referral and other internal
+  // records stay private to the student's account.
+  const all = (await db.getAllProgress(studentId)) || {};
+  const progress = {};
+  for (const k of Object.keys(all)) if (CLIENT_PROGRESS_KEYS.has(k)) progress[k] = all[k];
   json(res, 200, { progress });
 }
 
@@ -1766,7 +1943,8 @@ function sanitizeLessonContent(content) {
   // Remove <script>...</script> blocks entirely.
   out = out.replace(/<script[\s\S]*?<\/script>/gi, '');
   // Strip on* event handlers like onclick="..." or onmouseover='...'.
-  out = out.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // (Also after "/" or a quote: <img/src=x/onerror=...> has no space.)
+  out = out.replace(/([\s/"'])on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '$1');
   // Strip javascript:, data:text/html, and any href / src that starts with
   // those schemes inside <svg> blocks.
   out = out.replace(/(?:href|xlink:href|src)\s*=\s*(?:"javascript:[^"]*"|'javascript:[^']*'|"data:text\/html[^"]*"|'data:text\/html[^']*')/gi, '');
@@ -1893,7 +2071,7 @@ function sanitizeLessonMath(content) {
   return out;
 }
 
-async function generateLesson({ courseTitle, bookTitle, sectionTitle, sectionKind, sampleQuestions, studentName, curriculumLesson }) {
+async function generateLesson({ courseTitle, bookTitle, sectionTitle, sectionKind, sampleQuestions, studentName, curriculumLesson, forUser }) {
   const seedLines = (sampleQuestions || []).slice(0, 6)
     .map((q, i) => `${i + 1}. (${q.type || 'regular'}) ${q.q} → ${q.answer}`)
     .join('\n');
@@ -1944,8 +2122,8 @@ Write the lesson now, following the headings and rules in the system prompt exac
     const usage = result.usage;
     const cost = computeCost(model, usage);
     recordAiUsage({
-      userId: null,
-      userEmail: '(lesson-prebuild)',
+      userId: forUser ? forUser.id : null,
+      userEmail: forUser ? forUser.email : '(lesson-prebuild)',
       intent: 'lesson',
       model,
       inputTokens: usage.input_tokens || 0,
@@ -1990,6 +2168,17 @@ async function handleGetLesson(req, res) {
   // Only admins can replace a shared lesson; a student's "regenerate" is theirs alone.
   const shareable = !!job && (!forceRegenerate || isOwner(u));
   if (!aiAllowance(req, res, u)) return;
+  if (consentBlocked(u) || ageMissing(u)) return json(res, 403, { error: 'This account can\'t use AI features yet.' });
+  // A shared lesson is written once for everyone. A lesson just for this
+  // student (a "regenerate", or a section the server doesn't know) is a Pro
+  // AI feature and counts toward their monthly AI allowance.
+  if (!shareable && !isOwner(u)) {
+    const blk = await proAiBlock(u, 0.06);
+    if (blk) return json(res, blk.status, { error: blk.error, code: blk.code });
+  } else {
+    const site = aiSpendBlock(u.id, 0.06, false);
+    if (site) return json(res, 429, { error: site, code: 'ai_limit' });
+  }
 
   let result;
   try {
@@ -2005,8 +2194,12 @@ async function handleGetLesson(req, res) {
       bookTitle: String(body.bookTitle || '').slice(0, 200),
       sectionTitle: String(body.sectionTitle || '').slice(0, 300),
       sectionKind,
-      sampleQuestions: Array.isArray(body.sampleQuestions) ? body.sampleQuestions.slice(0, 6) : [],
+      sampleQuestions: Array.isArray(body.sampleQuestions)
+        ? body.sampleQuestions.slice(0, 6).filter(q => q && typeof q === 'object')
+          .map(q => ({ q: String(q.q || '').slice(0, 500), answer: String(q.answer || '').slice(0, 200) }))
+        : [],
       curriculumLesson: null,
+      forUser: shareable ? null : u,
     });
   } catch (e) {
     console.error('lesson generation failed:', e.message);
@@ -2336,7 +2529,9 @@ async function handleGetCurriculumQuiz(req, res) {
   }
   const courseId = body.courseId.trim();
   const lessonNumber = body.lessonNumber.trim();
-  const force = body.regenerate === true;
+  // The saved quiz is shared by every student, so only the owner can
+  // replace it; anyone else gets the saved one.
+  const force = body.regenerate === true && isOwner(u);
   if (!force) {
     const cached = await db.getCurriculumQuiz(courseId, lessonNumber);
     if (cached) return json(res, 200, { questions: cached.questions, model: cached.model, cached: true });
@@ -2351,6 +2546,7 @@ async function handleGetCurriculumQuiz(req, res) {
   }
   if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
   if (!aiAllowance(req, res, u)) return;
+  { const site = aiSpendBlock(u.id, 0.05, false); if (site) return json(res, 429, { error: site, code: 'ai_limit' }); }
   let result;
   try {
     result = await generateCurriculumQuiz({
@@ -2643,14 +2839,30 @@ async function handleEnglishPlacementAP(req, res) {
   json(res, 200, { done: false, pause: false, active: view });
 }
 
-// Referral status for the signed-in user. The shareable code IS their public
-// link_code; the client builds the full link as <origin>/?ref=<code>.
+// Referral status for the signed-in user. The shareable code is its own
+// random code (R + 9 characters), never the account's link code; the client
+// builds the full link as <origin>/?ref=<code>.
+async function referralCodeFor(u) {
+  const have = await db.getProgress(u.id, 'refcode_v1');
+  if (have && typeof have.code === 'string') return have.code;
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let tries = 0; tries < 5; tries++) {
+    let code = 'R';
+    for (let i = 0; i < 9; i++) code += ABC[crypto.randomInt(ABC.length)];
+    if (!(await db.findUserIdByReferralCode(code))) {
+      await db.setProgress(u.id, 'refcode_v1', { code });
+      return code;
+    }
+  }
+  return '';
+}
+
 async function handleGetReferral(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
   const mine = refLib.normalize(await db.getProgress(u.id, REFERRAL_KEY));
   json(res, 200, {
-    code: u.link_code || '',
+    code: await referralCodeFor(u),
     count: mine.count,
     rewardMonths: mine.rewardMonths,
     referredBy: mine.referredBy || null,
@@ -3052,6 +3264,7 @@ function _localAnswerMatch(a, b) {
 async function handlePostPODAttempt(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Sign in to answer.' });
+  if (!rateLimitCheck('pod:' + u.id, 20)) return json(res, 429, { error: 'Too many answers. Try again later.' });
   const body = await readJSON(req);
   const profile = await _buildPODProfile(u.id);
   const today = _getUserToday(profile.timezone);
@@ -3064,19 +3277,23 @@ async function handlePostPODAttempt(req, res) {
     try { await db.saveUserPODPick(u.id, today, pick); }
     catch (_) { /* race with another tab; fine */ }
   }
-  const userAnswer = String((body && body.answer) || '').trim();
+  const userAnswer = String((body && body.answer) || '').trim().slice(0, 300);
   if (!userAnswer) return json(res, 400, { error: 'Answer required.' });
-  // Grade with the AI grader (LaTeX / equivalent-form aware). Only fall back
-  // to a local match if the AI call fails, so a right answer is never wrongly
-  // rejected just because the canonical answer is stored as LaTeX.
-  let correct;
-  try {
-    correct = (await _aiGradePODAnswer(u, pick.question_text, userAnswer, pick.correct_answer)).correct;
-  } catch (e) {
-    console.warn('POD AI grade failed, using local fallback:', e && e.message);
-    correct = _localAnswerMatch(userAnswer, pick.correct_answer);
-  }
+  // Grade with the AI grader (LaTeX / equivalent-form aware) on the first
+  // try of the day only; later tries, accounts that can't use AI yet, and a
+  // day over the AI limit get the local match. A failed AI call falls back
+  // too, so a right answer is never rejected because the canonical answer is
+  // stored as LaTeX.
   const previous = await db.getMyPODAttempt(u.id, today);
+  const aiOk = !previous && !consentBlocked(u) && !ageMissing(u) && !aiSpendBlock(u.id, 0.002, true);
+  let correct = _localAnswerMatch(userAnswer, pick.correct_answer);
+  if (aiOk && !correct) {
+    try {
+      correct = (await _aiGradePODAnswer(u, pick.question_text, userAnswer, pick.correct_answer)).correct;
+    } catch (e) {
+      console.warn('POD AI grade failed, using local fallback:', e && e.message);
+    }
+  }
   await db.recordPODAttempt(u.id, today, userAnswer, correct);
   if (correct && (!previous || !previous.correct)) {
     _awardPointsAsync(u.id, POINT_VALUES.pod_solved);
@@ -3103,9 +3320,13 @@ async function handleAddFavorite(req, res) {
   if (!u) return json(res, 401, { error: 'Not signed in.' });
   const body = await readJSON(req);
   if (!body || typeof body.courseId !== 'string' || typeof body.bookId !== 'string'
-      || !body.courseId.trim() || !body.bookId.trim()) {
+      || !body.courseId.trim() || !body.bookId.trim()
+      || body.courseId.length > 100 || body.bookId.length > 100) {
     return json(res, 400, { error: 'courseId and bookId required.' });
   }
+  if (!rateLimitCheck('fav:' + u.id, 120)) return json(res, 429, { error: 'Too many changes. Try again later.' });
+  const favs = await db.listFavorites(u.id);
+  if (Array.isArray(favs) && favs.length >= 200) return json(res, 400, { error: 'You can save up to 200 favorites.' });
   await db.addFavorite(u.id, body.courseId.trim(), body.bookId.trim());
   json(res, 200, { ok: true });
 }
@@ -3361,7 +3582,7 @@ async function handleAdminPrebuildStart(req, res) {
   const body = await readJSON(req) || {};
   let courses;
   try { courses = loadCourses(); }
-  catch (e) { return json(res, 500, { error: 'Could not load curriculum: ' + e.message }); }
+  catch (e) { console.error('curriculum load failed:', e.message); return json(res, 500, { error: 'Could not load curriculum.' }); }
   const opts = {
     onlyCourse: typeof body.onlyCourse === 'string' && body.onlyCourse ? body.onlyCourse : null,
     onlyBook: typeof body.onlyBook === 'string' && body.onlyBook ? body.onlyBook : null,
@@ -3593,6 +3814,7 @@ async function handleStripeCheckout(req, res) {
   if (req.method !== 'POST') { res.writeHead(405); return res.end('method'); }
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Sign in first to subscribe.' });
+  if (!rateLimitCheck('checkout:' + u.id, 15)) return json(res, 429, { error: 'Too many tries. Wait a little and try again.' });
   if (!stripeLib.isConfigured()) return json(res, 503, { error: 'Stripe is not configured on the server.' });
   const body = await readJSON(req);
   const plan = (body && body.plan === 'yearly') ? 'yearly' : 'monthly';
@@ -3617,7 +3839,7 @@ async function handleStripeCheckout(req, res) {
     json(res, 200, { url });
   } catch (e) {
     console.error('Stripe checkout error:', e.message);
-    json(res, 502, { error: e.message || 'Could not create checkout session.' });
+    json(res, 502, { error: 'Could not start checkout. Try again in a moment.' });
   }
 }
 
@@ -3632,7 +3854,7 @@ async function handleStripePortal(req, res) {
     json(res, 200, { url });
   } catch (e) {
     console.error('Stripe portal error:', e.message);
-    json(res, 502, { error: e.message || 'Could not open billing portal.' });
+    json(res, 502, { error: 'Could not open billing. Try again in a moment.' });
   }
 }
 
@@ -3686,7 +3908,8 @@ async function processStripeEvent(event) {
       await db.updateSubscription(user.id, stripeLib.subscriptionRow(obj));
       // Referral settlement — once per subscription (guarded by subscriptionCounted):
       //  • mark the subscriber's applied perks (free first month / reward months) as spent
-      //  • credit the referrer one free month for bringing this person in
+      //  • the referrer's free month comes later, on the first PAID invoice
+      //    (invoice.paid below), so free trials can't be farmed for rewards
       if (event.type === 'customer.subscription.created') {
         try {
           const refState = refLib.normalize(await db.getProgress(user.id, REFERRAL_KEY));
@@ -3698,13 +3921,6 @@ async function processStripeEvent(event) {
             };
             let newState = refLib.redeem(refState, applied);
             newState.subscriptionCounted = true;
-            if (newState.referredBy) {
-              const referrer = await db.getUser(newState.referredBy);
-              if (referrer) {
-                const rState = await db.getProgress(referrer.id, REFERRAL_KEY);
-                await db.setProgress(referrer.id, REFERRAL_KEY, refLib.accrueReward(rState));
-              }
-            }
             await db.setProgress(user.id, REFERRAL_KEY, newState);
           }
         } catch (e) { console.warn('referral settlement failed:', e && e.message); }
@@ -3720,6 +3936,26 @@ async function processStripeEvent(event) {
         subscription_status: 'canceled',
         current_period_end: obj.current_period_end ? new Date(obj.current_period_end * 1000).toISOString() : null,
       });
+      return;
+    }
+    case 'invoice.paid': {
+      // A referred subscriber has actually paid: credit whoever referred them
+      // with one free month, once.
+      if (!(obj.amount_paid > 0) || !obj.subscription) return;
+      const user = await db.findUserByStripeCustomerId(obj.customer);
+      if (!user) return;
+      try {
+        const st = refLib.normalize(await db.getProgress(user.id, REFERRAL_KEY));
+        if (st.referredBy && !st.referrerCredited) {
+          st.referrerCredited = true;
+          await db.setProgress(user.id, REFERRAL_KEY, st);
+          const referrer = await db.getUser(st.referredBy);
+          if (referrer) {
+            const rState = await db.getProgress(referrer.id, REFERRAL_KEY);
+            await db.setProgress(referrer.id, REFERRAL_KEY, refLib.accrueReward(rState));
+          }
+        }
+      } catch (e) { console.warn('referral reward failed:', e && e.message); }
       return;
     }
     case 'invoice.payment_failed': {
@@ -3775,7 +4011,6 @@ async function proxyClaude(req, res) {
   if (req.method !== 'POST') { res.writeHead(405); return res.end('method'); }
   if (!API_KEY) return json(res, 503, { error: { message: 'Server has no API key configured.' } });
 
-  const ip = ipOf(req);
   let bodyStr;
   try { bodyStr = await readBody(req); } catch (_e) { res.writeHead(400); return res.end('bad body'); }
 
@@ -3783,9 +4018,19 @@ async function proxyClaude(req, res) {
   try { body = JSON.parse(bodyStr); }
   catch (_e) { return json(res, 400, { error: { message: 'Invalid JSON body.' } }); }
 
+  // Signed-in accounts only: every AI feature lives inside the app.
+  const caller = await currentUser(req);
+  if (!caller) return json(res, 401, { error: { message: 'Sign in to use Max.', code: 'signin_required' } });
+
+  // The server decides the model, the reply length and how much text goes
+  // in, per feature (AI_POLICY). The browser only picks the feature and
+  // supplies the messages; anything else it sends is dropped.
+  const intent = (body && typeof body.intent === 'string') ? body.intent : '';
+  const policy = AI_POLICY[intent];
+  if (!policy) return json(res, 400, { error: { message: 'Unknown AI feature.' } });
+
   // COPPA: nothing from an under-13 account goes to the AI provider until a
   // parent has signed consent.
-  const caller = await currentUser(req);
   if (consentBlocked(caller)) {
     return json(res, 403, { error: { message: 'A parent needs to give consent before you can use Max.', code: 'consent_required' } });
   }
@@ -3793,44 +4038,41 @@ async function proxyClaude(req, res) {
     return json(res, 403, { error: { message: AGE_FIRST, code: 'age_required' } });
   }
 
+  const clean = cleanAiMessages(body.messages, policy.maxInputChars);
+  if (clean.error) return json(res, 400, { error: { message: clean.error } });
+
   // Crisis protocol (SB 243): a student's own message that reads as
   // self-harm or suicidal intent gets a fixed reply with crisis lines and
   // is never sent to the model. See safety-lib.js and /ai-safety.
-  if (body && (body.intent === 'chat' || body.intent === 'hint')
-      && safety.isCrisisMessage(safety.lastUserText(body.messages))) {
-    if (caller) db.logActivity(caller.id, 'safety_resources_shown', {}).catch(() => {});
+  if ((intent === 'chat' || intent === 'hint') && safety.isCrisisMessage(safety.lastUserText(clean.messages))) {
+    db.logActivity(caller.id, 'safety_resources_shown', {}).catch(() => {});
     if (body.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
-      return res.end(safety.crisisSse(body.model));
+      return res.end(safety.crisisSse(policy.model));
     }
-    return json(res, 200, safety.crisisJson(body.model));
+    return json(res, 200, safety.crisisJson(policy.model));
   }
 
-  // Pro gate. Free intents (grading, the course recommendation, the activity
-  // summary) stay open, but a non-Pro caller gets the small model and a short
-  // reply so the open intents can't be used as a free general chatbot.
-  if (stripeLib.isConfigured()) {
-    const gateUser = await currentUser(req);
-    const intent = body && body.intent;
-    if (FREE_AI_INTENTS.has(intent)) {
-      if (!gateUser || !stripeLib.isActiveStatus(gateUser.subscription_status)) {
-        body.model = FREE_AI_MODEL;
-        body.max_tokens = Math.min(Number(body.max_tokens) || FREE_AI_MAX_TOKENS, FREE_AI_MAX_TOKENS);
-        bodyStr = JSON.stringify(body);
-      }
-    } else {
-      const blk = await proAiBlock(gateUser);
-      if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
-    }
-  }
+  const maxTokens = Math.max(1, Math.min(Math.floor(Number(body.max_tokens)) || policy.maxTokens, policy.maxTokens));
+  const estUsd = estimateAiCost(policy.model, clean.chars + 4000, maxTokens);
 
-  // Grading quiz answers gets its own, larger allowance per signed-in student,
-  // so a classroom sharing one IP doesn't run out after a few quizzes (and
-  // chat can't use up the grading allowance). Everything else: per IP.
-  // Signed-in students are counted by account, everyone else by IP.
-  const isGrade = !!(body && body.intent === 'grade');
-  const who = await currentUser(req);
-  const whoKey = who ? 'user:' + who.id : 'ip:' + ip;
+  // Pro gate and spending limits (see aiSpendBlock). Free features (grading,
+  // the course recommendation, the activity summary) have a small daily
+  // dollar allowance per account; Pro features count against the monthly
+  // allowance, with this call's worst-case cost reserved up front so
+  // parallel requests can't run past it.
+  const isFreeIntent = FREE_AI_INTENTS.has(intent);
+  if (!isFreeIntent) {
+    const blk = await proAiBlock(caller, estUsd);
+    if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
+  }
+  const spendBlk = aiSpendBlock(caller.id, estUsd, isFreeIntent);
+  if (spendBlk) return json(res, 429, { error: { message: spendBlk, code: 'ai_limit' } });
+
+  // Grading quiz answers gets its own, larger hourly allowance, so chat
+  // can't use up grading (or the other way round).
+  const isGrade = intent === 'grade';
+  const whoKey = 'user:' + caller.id;
   if (isGrade) {
     if (!rateLimitCheck('grade:' + whoKey, GRADE_LIMIT_PER_HOUR)) return json(res, 429, { error: { message: `Grading limit: ${GRADE_LIMIT_PER_HOUR} answers/hour.` } });
   } else if (!rateLimitCheck(whoKey)) {
@@ -3838,13 +4080,13 @@ async function proxyClaude(req, res) {
   }
   if (!budgetCheck(isGrade ? 'grade' : 'general')) return json(res, 429, { error: { message: `Site has hit today's request cap. Resets at UTC midnight.` } });
 
-  // Capture intent + model BEFORE we strip them, so we can record usage.
-  const callIntent = (body && typeof body.intent === 'string') ? body.intent : null;
-  const callModel = (body && typeof body.model === 'string') ? body.model : 'unknown';
+  const callIntent = intent;
+  const callModel = policy.model;
+  let sysExtra = (policy.allowContext && typeof body.system_extra === 'string') ? body.system_extra.slice(0, 4000) : '';
 
   // Enrich personalised intents with the student's mastery profile.
   const PERSONALISED_INTENTS = ['lesson', 'hint', 'mistake', 'chat'];
-  if (body && PERSONALISED_INTENTS.includes(body.intent)) {
+  if (PERSONALISED_INTENTS.includes(intent)) {
     try {
       const me2 = await currentUser(req);
       if (me2) {
@@ -3878,9 +4120,7 @@ async function proxyClaude(req, res) {
         } catch (_) { /* non-fatal */ }
 
         // Append to system_extra so it ends up in the non-cached dynamic block.
-        body.system_extra = body.system_extra
-          ? body.system_extra + '\n\n' + ctx
-          : ctx;
+        sysExtra = sysExtra ? sysExtra + '\n\n' + ctx : ctx;
       }
     } catch (e) {
       // Non-fatal: mastery enrichment failure must not break the AI call.
@@ -3888,20 +4128,20 @@ async function proxyClaude(req, res) {
     }
   }
 
-  if (body && body.intent) {
-    if (!prompts.KNOWN_INTENTS.includes(body.intent)) {
-      return json(res, 400, { error: { message: `Unknown intent: ${body.intent}` } });
-    }
-    body.system = prompts.buildSystem(body.intent, body.system_extra);
-    delete body.intent;
-    delete body.system_extra;
-    bodyStr = JSON.stringify(body);
-  }
+  const outBody = {
+    model: policy.model,
+    max_tokens: maxTokens,
+    system: prompts.buildSystem(intent, sysExtra || undefined),
+    messages: clean.messages,
+  };
+  if (body.stream === true) outBody.stream = true;
+  if (Number.isFinite(Number(body.temperature))) outBody.temperature = Math.max(0, Math.min(1, Number(body.temperature)));
+  bodyStr = JSON.stringify(outBody);
 
-  // Look up the calling user so we can attribute token spend.
-  const me = await currentUser(req);
-  const callerUserId = me ? me.id : null;
-  const callerEmail = me ? me.email : null;
+  const callerUserId = caller.id;
+  const callerEmail = caller.email;
+  const releaseReservation = aiReserve(caller.id, estUsd);
+  res.on('close', () => setTimeout(releaseReservation, 2000));
 
   const opts = {
     method: 'POST', hostname: 'api.anthropic.com', path: '/v1/messages',
@@ -3982,7 +4222,8 @@ async function proxyClaude(req, res) {
   });
 
   upstream.on('error', err => {
-    try { json(res, 502, { error: { message: 'Upstream error: ' + err.message } }); }
+    console.warn('Anthropic request failed:', err.message);
+    try { json(res, 502, { error: { message: 'The tutor is unavailable right now. Try again in a moment.' } }); }
     catch { /* response may already be partly written */ }
   });
   upstream.write(bodyStr); upstream.end();
@@ -4050,6 +4291,37 @@ function serveStatic(req, res) {
   });
 }
 
+// Content-Security-Policy. Inline scripts and onclick attributes are still
+// used across index.html, so 'unsafe-inline' stays for scripts; the policy
+// still blocks scripts and data going to any other site, plugins, framing
+// and <base> tricks. MathJax and Mermaid load from jsDelivr.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' https://cdn.jsdelivr.net",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // same-origin fetches from older browsers, server-to-server (Stripe)
+  if (origin === 'null') return false;
+  try {
+    const host = new URL(origin).host;
+    return host === req.headers.host || host === new URL(SITE_URL_FOR_ORIGIN).host;
+  } catch (_) { return false; }
+}
+const SITE_URL_FOR_ORIGIN = process.env.SITE_URL || 'https://atriuminstitute.ai';
+
 // ---------- Router ----------
 const server = http.createServer(async (req, res) => {
   try {
@@ -4059,6 +4331,14 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (SECURE_COOKIES) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Content-Security-Policy', CSP);
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    // Cross-site requests can't change anything: a state-changing API call
+    // whose Origin is another site is refused. (Stripe's webhook sends no
+    // Origin; its signature is checked instead.)
+    if (url.startsWith('/api/') && req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) {
+      return json(res, 403, { error: 'Cross-site request refused.' });
+    }
     if (url.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (url.startsWith('/api/admin') || url === '/admin') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     // Auth

@@ -19,6 +19,7 @@ function normalize(s) {
     signupPerkRedeemed: !!s.signupPerkRedeemed,
     rewardMonths: (Number.isFinite(s.rewardMonths) && s.rewardMonths > 0) ? Math.floor(s.rewardMonths) : 0,
     subscriptionCounted: !!s.subscriptionCounted,
+    referrerCredited: !!s.referrerCredited,
     at: s.at || null,
   };
 }
