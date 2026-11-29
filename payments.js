@@ -200,7 +200,7 @@
     if (sub) sub.textContent = 'Max the AI tutor and the other AI features are part of Pro. Start before Dec 31 and your first month is free.';
     ['pricingSubscribeBtn', 'upgradeSubscribeBtn'].forEach(id => { const b = el(id); if (b) b.textContent = 'Start your free month →'; });
     const fine = el('pricingFine');
-    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $199.99/year. Cancel before the free month ends and you pay nothing.';
+    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $199.99/year, plus tax where it applies. Cancel before the free month ends and you pay nothing.';
     syncPricingCard();
     syncUpgradeModal();
   }

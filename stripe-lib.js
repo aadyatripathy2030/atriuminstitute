@@ -24,6 +24,11 @@ const SITE_URL = (process.env.SITE_URL || 'https://atriuminstitute.onrender.com'
 // place so flipping this back to "0" re-enables everything.
 const PAYWALL_DISABLED = (process.env.PAYWALL_DISABLED || '1') !== '0';
 
+// Stripe Tax: on unless STRIPE_AUTOMATIC_TAX=0. Needs Stripe Tax set up in
+// the Dashboard (head office address, default tax code and behavior, and at
+// least one registration), or Checkout will refuse to open.
+const AUTOMATIC_TAX = (process.env.STRIPE_AUTOMATIC_TAX || '1') !== '0';
+
 const TRIAL_DAYS = 14;
 
 // Launch offer: anyone who starts Pro before New Year's (midnight US Eastern,
@@ -99,6 +104,11 @@ async function createCheckoutSession(user, db, plan, opts) {
     customer,
     line_items: [{ price: priceId, quantity: 1 }],
     subscription_data: subscriptionData,
+    // Tax depends on where the customer lives, so Checkout asks for a billing
+    // address and saves it on the customer for later invoices.
+    automatic_tax: { enabled: AUTOMATIC_TAX },
+    billing_address_collection: AUTOMATIC_TAX ? 'required' : 'auto',
+    customer_update: AUTOMATIC_TAX ? { address: 'auto', name: 'auto' } : undefined,
     // A card is collected up front (Stripe's default, 'always'); Checkout
     // shows the date the first charge happens. The AI usage rule is shown
     // above the Subscribe button.
@@ -173,6 +183,7 @@ async function chargeUsageNow(customerId, amountCents, description) {
     pending_invoice_items_behavior: 'include',
     auto_advance: true,
     description: desc,
+    automatic_tax: { enabled: AUTOMATIC_TAX },
   });
   await stripe.invoices.finalizeInvoice(inv.id);
   return true;
