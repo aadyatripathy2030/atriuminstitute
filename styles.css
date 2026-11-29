@@ -8323,6 +8323,7 @@ html.lp-anim .lp-chat-body .lp-msg.lp-typing-now { visibility: visible; color: t
 /* Boot: on "/" show the home page from the first paint (see index.html head). */
 html.boot-landing #landing.hidden { display: block !important; }
 html.boot-landing #courses-home { display: none !important; }
+html.boot-app #courses-home, html.boot-app #landing { visibility: hidden; }
 .lp-chat-cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .lp-replay { background: none; border: 1px solid var(--border-strong); color: var(--text); border-radius: 999px; padding: 4px 12px; font: 600 12px var(--font); cursor: pointer; }
 .lp-replay:hover { background: var(--wash); }

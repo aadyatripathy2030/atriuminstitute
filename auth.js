@@ -94,7 +94,7 @@
     for (const id of TOP_LEVEL_IDS) hide(el(id));
     // The first real navigation ends the boot-time "show the home page" state
     // set by the inline script in index.html.
-    document.documentElement.classList.remove('boot-landing');
+    document.documentElement.classList.remove('boot-landing', 'boot-app');
   }
   // Exposed so parent.js / activity.js / profile.js / tokens.js can all
   // share the same single source of truth for "what counts as a top-level
@@ -104,7 +104,7 @@
   function showLanding() {
     hideAllTopLevel();
     show(el('landing'));
-    document.documentElement.classList.remove('boot-landing');
+    document.documentElement.classList.remove('boot-landing', 'boot-app');
   }
 
   function showAuthGate(initialMode) {
@@ -631,6 +631,14 @@
     applyModeVisibility();
   }
 
+  // "Was signed in on this browser" hint (no personal data, just '1'). The
+  // inline boot script in index.html reads it so a signed-in visitor isn't
+  // shown the marketing home page for a second before the app replaces it.
+  const SIGNED_IN_HINT = 'atrium_signed_in_hint';
+  function setSignedInHint(on) {
+    try { if (on) localStorage.setItem(SIGNED_IN_HINT, '1'); else localStorage.removeItem(SIGNED_IN_HINT); } catch (_) { /* ignore */ }
+  }
+
   async function checkSession() {
     try {
       const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
@@ -899,6 +907,7 @@
   window.AtriumProgress = { pullProgress, pushProgress, PROGRESS_KEYS };
 
   async function enterAppAfterAuth(user) {
+    setSignedInHint(true);
     if (user.role === 'parent') {
       // Pull progress in the background — parents don't need it for their dashboard,
       // but it doesn't hurt to keep their copy fresh.
@@ -943,6 +952,7 @@
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch (_) { /* ignore */ }
     window.__atriumSignedIn = false;
+    setSignedInHint(false);
     setNavSignedOut();
     pendingEmail = null;
     // Clear the local cached copy of progress so the next user on this
@@ -1317,8 +1327,13 @@
       }
     });
 
-    showLanding();
+    // Signed-in visitors (per the hint) wait on a blank page for the session
+    // check instead of seeing the home page flash before the app.
+    let hinted = false;
+    try { hinted = localStorage.getItem(SIGNED_IN_HINT) === '1'; } catch (_) { /* ignore */ }
+    if (!hinted) showLanding();
     const user = await checkSession();
+    if (!user && hinted) { setSignedInHint(false); showLanding(); }
     if (user) {
       setNavSignedIn(user);
       // Special case: if the URL is the admin route AND the user is an
@@ -1356,6 +1371,7 @@
   // visit to /faq, /profile, etc. can open that page.
   function signalReady() {
     window.__atriumBooted = true;
+    document.documentElement.classList.remove('boot-landing', 'boot-app');
     try { window.dispatchEvent(new Event('atrium:ready')); } catch (e) { /* ignore */ }
   }
 

@@ -94,7 +94,11 @@
   // lp-anim: the home page chat demos start empty and type in (landing.js);
   // if landing.js never signals ready, show them in full after 6s.
   (function(){var d=document.documentElement,p=location.pathname;
-    if(p==='/'||p==='/index.html'){d.classList.add('boot-landing');setTimeout(function(){d.classList.remove('boot-landing')},8000);}
+    var h=null;try{h=localStorage.getItem('atrium_signed_in_hint')}catch(e){}
+    if((p==='/'||p==='/index.html')&&h!=='1'){d.classList.add('boot-landing');setTimeout(function(){d.classList.remove('boot-landing')},8000);}
+    // Signed in: keep the app's course list hidden too until auth.js routes
+    // (it may be the parent dashboard or onboarding instead).
+    if(h==='1'){d.classList.add('boot-app');setTimeout(function(){d.classList.remove('boot-app')},8000);}
     var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(!r&&'IntersectionObserver' in window){d.classList.add('lp-anim');setTimeout(function(){if(!window.__lpReady)d.classList.remove('lp-anim')},6000);}
   })();
