@@ -115,10 +115,25 @@ function estimateAiCost(model, inputChars, maxTokens) {
 //                         Saved in the database (progress key ai_daily_v1),
 //                         so a restart or deploy doesn't reset it.
 // AI_SITE_FREE_DAILY_USD  free features, whole site, per day
-// AI_SITE_DAILY_USD       every AI call on the site, per day (hard stop)
+// Site-wide daily stop: grows with the number of subscribers, so it never
+// gets in the way of real use and only catches a bug or abuse.
+//   cap = max(AI_SITE_DAILY_MIN_USD, (subscribers + 1) x AI_USER_DAILY_USD)
+// (+1 is the owner). AI_SITE_DAILY_USD, if set, is a hard ceiling on top.
 const AI_USER_DAILY_USD = Number(process.env.AI_USER_DAILY_USD) || 0.5;
 const AI_SITE_FREE_DAILY_USD = Number(process.env.AI_SITE_FREE_DAILY_USD) || 25;
-const AI_SITE_DAILY_USD = Number(process.env.AI_SITE_DAILY_USD) || 300;
+const AI_SITE_DAILY_MIN_USD = Number(process.env.AI_SITE_DAILY_MIN_USD) || 20;
+const AI_SITE_DAILY_CEILING = Number(process.env.AI_SITE_DAILY_USD) || Infinity;
+const siteCap = { usd: AI_SITE_DAILY_MIN_USD, subs: 0, at: 0 };
+async function siteDailyCapUsd() {
+  if (Date.now() - siteCap.at > 10 * 60 * 1000) {
+    siteCap.at = Date.now();
+    try {
+      siteCap.subs = await db.countActiveSubscribers();
+      siteCap.usd = Math.min(AI_SITE_DAILY_CEILING, Math.max(AI_SITE_DAILY_MIN_USD, (siteCap.subs + 1) * AI_USER_DAILY_USD));
+    } catch (e) { console.warn('subscriber count failed:', e && e.message); }
+  }
+  return siteCap.usd;
+}
 const AI_DAILY_KEY = 'ai_daily_v1';
 const AI_MAX_CONCURRENT = 3;
 const aiSpend = { day: '', site: 0, siteFree: 0, users: new Map() };
@@ -157,8 +172,9 @@ function aiReserve(userId, usd) {
 async function aiSpendBlock(userId, estUsd, isFree) {
   if (!userId) return 'Sign in to use AI features.';
   const spent = await userSpentToday(userId);
-  if (aiSpend.site + aiInflightUsd + estUsd > AI_SITE_DAILY_USD) {
-    console.warn('AI site daily limit reached:', aiSpend.site.toFixed(2));
+  const cap = await siteDailyCapUsd();
+  if (aiSpend.site + aiInflightUsd + estUsd > cap) {
+    console.warn(`AI site daily limit reached: $${aiSpend.site.toFixed(2)} of $${cap.toFixed(2)} (${siteCap.subs} subscribers)`);
     return 'Max is taking a break for the rest of the day. Please try again tomorrow.';
   }
   const r = aiInflight.get(userId);

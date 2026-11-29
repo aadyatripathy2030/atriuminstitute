@@ -395,6 +395,11 @@ async function setStripeCustomerId(userId, customerId) {
   return rows[0] || null;
 }
 
+async function countActiveSubscribers() {
+  const rows = await q(`select count(*)::int as n from users where subscription_status in ('active', 'trialing')`);
+  return rows[0] ? rows[0].n : 0;
+}
+
 async function findUserByStripeCustomerId(customerId) {
   const rows = await q(
     `select ${USER_COLS} from users where stripe_customer_id = $1 limit 1`,
@@ -2513,7 +2518,7 @@ async function getBehaviorSummary(userId) {
 
 module.exports = {
   backend: 'postgres',
-  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, upsertUser, markVerified,
+  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, countActiveSubscribers, upsertUser, markVerified,
   updateUserProfile, grantConsent,
   recordParentalConsent, listParentalConsents, revokeParentalConsent, exportUserData, purgeExpiredData, RETENTION,
   setStripeCustomerId, findUserByStripeCustomerId, updateSubscription,

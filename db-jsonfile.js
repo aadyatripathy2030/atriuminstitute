@@ -150,6 +150,11 @@ async function setStripeCustomerId(userId, customerId) {
   return u;
 }
 
+async function countActiveSubscribers() {
+  load();
+  return state.users.filter(u => u.subscription_status === 'active' || u.subscription_status === 'trialing').length;
+}
+
 async function findUserByStripeCustomerId(customerId) {
   load();
   return state.users.find(u => u.stripe_customer_id === customerId) || null;
@@ -1259,7 +1264,7 @@ async function removeFavorite(userId, courseId, bookId) {
 
 module.exports = {
   backend: 'jsonfile',
-  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, upsertUser, markVerified,
+  findUser, getUser, findUserByLinkCode, findUserIdByReferralCode, countActiveSubscribers, upsertUser, markVerified,
   updateUserProfile, grantConsent,
   setStripeCustomerId, findUserByStripeCustomerId, updateSubscription,
   createCode, verifyCode, clearCodes,
