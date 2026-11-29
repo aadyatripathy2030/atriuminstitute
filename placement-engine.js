@@ -21,16 +21,19 @@ function pCorrect(theta, b, c) {
   return c + (1 - c) / (1 + Math.exp(-(theta - b)));
 }
 
-// responses: [{ b, c, correct, rapid }]
+// responses: [{ b, c, correct, rapid, w }]. w (default 1) scales an item's
+// evidence; English passage questions use 0.75 because questions on the same
+// passage are not independent (spec E4).
 function posterior(responses, prior) {
   const mu = prior && Number.isFinite(prior.mu) ? prior.mu : 0;
   const sd = prior && Number.isFinite(prior.sd) ? prior.sd : 1.2;
   const logp = GRID.map(t => -0.5 * ((t - mu) / sd) ** 2);
   for (const r of responses) {
     if (r.rapid) continue;
+    const w = Number.isFinite(r.w) ? r.w : 1;
     for (let i = 0; i < GRID.length; i++) {
       const p = pCorrect(GRID[i], r.b, r.c);
-      logp[i] += Math.log(r.correct ? p : 1 - p);
+      logp[i] += w * Math.log(r.correct ? p : 1 - p);
     }
   }
   const m = Math.max(...logp);

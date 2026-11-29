@@ -251,6 +251,14 @@
           when,
         };
 
+      case 'placement_english':
+        return {
+          icon: '',
+          title: meta.low ? 'Took the English placement test (rushed, needs a retake)' : 'Took the English placement test',
+          detail: meta.low ? '' : `Reading level: ${meta.level || ''}. Starting point: ${meta.course || ''}`,
+          when,
+        };
+
       case 'digest_sent':
         return {
           icon: '',

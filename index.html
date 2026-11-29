@@ -198,6 +198,7 @@
         <div class="nav-menu-items hidden" id="studyToolsMenu" role="menu">
           <button class="nav-menu-item" id="pathNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Learning Path</span></button>
           <button class="nav-menu-item" id="mathPlacementNavBtn" type="button" role="menuitem"><span class="nmi-label">Math placement test</span></button>
+          <button class="nav-menu-item" id="englishPlacementNavBtn" type="button" role="menuitem"><span class="nmi-label">English placement test</span></button>
           <button class="nav-menu-item" id="flashcardsNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Flashcards</span></button>
           <button class="nav-menu-item" id="essayNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Essay Grader</span></button>
           <button class="nav-menu-item" id="notebookNavBtn" type="button" role="menuitem"><span class="nmi-ico" aria-hidden="true"></span><span class="nmi-label">Notebook</span></button>
@@ -2310,31 +2311,37 @@
   </div>
 </footer>
 
-<!-- Math placement test overlay (placement-math-ui.js; questions and scoring live on the server) -->
+<!-- Placement test overlay, math and English (placement-ui.js; questions and scoring live on the server) -->
 <div class="fc-overlay hidden" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
   <div class="fc-card-panel mp-panel">
     <button class="fc-close" id="mpClose" type="button" aria-label="Close (your progress is saved)">✕</button>
     <div id="mpIntro">
       <h2 class="fc-title" id="mpTitle">Math placement test</h2>
-      <p class="fc-sub">This decides where you start, so you don't spend time on what you already know and don't skip what you still need.</p>
-      <ul class="mp-facts">
-        <li>About 24 questions, roughly 25 minutes. There's no timer.</li>
-        <li>No calculator needed. Scrap paper helps.</li>
-        <li>Questions get harder or easier depending on your answers, so it's normal to see some you haven't learned yet. Give your best answer, or press "I don't know".</li>
-        <li>You can close it and come back later. Your answers are saved.</li>
-      </ul>
+      <p class="fc-sub" id="mpIntroSub">This decides where you start, so you don't spend time on what you already know and don't skip what you still need.</p>
+      <ul class="mp-facts" id="mpFacts"></ul>
       <p class="mp-small" id="mpIntroClass"></p>
       <button class="cta-primary cta-full" id="mpStart" type="button">Start the placement test</button>
     </div>
     <div id="mpLoading" class="hidden"><p class="mp-small">Loading…</p></div>
-    <div id="mpQuestion" class="hidden">
-      <div class="mp-top"><span id="mpCount"></span><span id="mpSection" class="mp-section"></span></div>
-      <div class="mp-track" aria-hidden="true"><div class="mp-bar" id="mpBar"></div></div>
-      <div class="mp-stem" id="mpStem"></div>
-      <div id="mpAnswer"></div>
-      <div class="mp-actions mp-q-actions">
-        <button type="button" class="cta-secondary" id="mpSkip">I don't know</button>
-        <button type="button" class="cta-primary" id="mpNext" disabled>Next</button>
+    <div id="mpQuestion" class="hidden mp-qwrap">
+      <section class="mp-passage hidden" id="mpPassage" aria-label="Reading passage" tabindex="0"></section>
+      <div class="mp-qcol">
+        <div class="mp-top"><span id="mpCount"></span><span id="mpSection" class="mp-section"></span></div>
+        <div class="mp-track" aria-hidden="true"><div class="mp-bar" id="mpBar"></div></div>
+        <div class="mp-stem" id="mpStem"></div>
+        <div id="mpAnswer"></div>
+        <div class="mp-actions mp-q-actions">
+          <button type="button" class="cta-secondary" id="mpSkip">I don't know</button>
+          <button type="button" class="cta-primary" id="mpNext" disabled>Next</button>
+        </div>
+      </div>
+    </div>
+    <div id="mpOffer" class="hidden">
+      <h2 class="fc-title">You finished the main test</h2>
+      <p class="mp-lead">Your answers suggest you might be ready for AP English. Want to check? It's 9 more questions on a speech and a poem, about 12 minutes. You can also skip it and see your results now.</p>
+      <div class="mp-actions">
+        <button type="button" class="cta-primary" id="mpOfferYes">Take the AP check</button>
+        <button type="button" class="cta-secondary" id="mpOfferNo">Skip, show my results</button>
       </div>
     </div>
     <div id="mpPause" class="hidden">
@@ -2818,7 +2825,7 @@
 <script src="/shop.js"></script>
 <script src="/referral.js"></script>
 <script src="/placement.js"></script>
-<script src="/placement-math-ui.js"></script>
+<script src="/placement-ui.js"></script>
 <script src="/router.js"></script>
 </body>
 </html>

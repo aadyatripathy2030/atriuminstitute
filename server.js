@@ -26,6 +26,7 @@ const stripeLib = require('./stripe-lib');
 const shopLib = require('./shop-lib');
 const refLib = require('./referral-lib');
 const mathPlacement = require('./placement-math');
+const elaPlacement = require('./placement-ela');
 const billingLib = require('./billing-lib');
 const quizLib = require('./quiz-lib');
 
@@ -2518,6 +2519,75 @@ async function handleAnswerMathPlacement(req, res) {
   json(res, 200, { done: false, pause: out.pause, active: view });
 }
 
+// ---------- English placement test (fixed, reviewed item bank) ----------
+// Spec: reports/Math and ELA placement test design.md, E1-E11. Same gate and
+// storage pattern as math; adds the optional AP check offer.
+const EPLACE_SESSION_KEY = 'placement_english_session_v1';
+const EPLACE_RESULT_KEY = 'placement_english_v1';
+function _eplaceView(session) {
+  return { progress: elaPlacement.progress(session), item: elaPlacement.nextItem(session, Date.now()) };
+}
+function _eplaceLive(session) {
+  return session && session.v === elaPlacement.SESSION_VERSION && !session.done;
+}
+async function _eplaceFinish(u, session, res, pause) {
+  const result = elaPlacement.result(session);
+  const saved = (await db.getProgress(u.id, EPLACE_RESULT_KEY)) || {};
+  const history = Array.isArray(saved.history) ? saved.history.slice(-4) : [];
+  if (saved.latest) history.push({ finishedAt: saved.latest.finishedAt, level: saved.latest.level, course: saved.latest.course });
+  await db.setProgress(u.id, EPLACE_RESULT_KEY, { latest: result, history });
+  await db.setProgress(u.id, EPLACE_SESSION_KEY, null);
+  try { await db.logActivity(u.id, 'placement_english', { level: result.levelName, course: result.courseName, unit: result.unit, low: result.lowConfidence }); } catch (_e) { /* non-fatal */ }
+  return json(res, 200, { done: true, pause: !!pause, result });
+}
+async function handleGetEnglishPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const saved = (await db.getProgress(u.id, EPLACE_RESULT_KEY)) || {};
+  const session = await db.getProgress(u.id, EPLACE_SESSION_KEY);
+  let active = null;
+  if (_eplaceLive(session)) {
+    active = _eplaceView(session); // re-serve the current question (resets its timer)
+    await db.setProgress(u.id, EPLACE_SESSION_KEY, session);
+  }
+  json(res, 200, { active, result: saved.latest || null });
+}
+async function handleStartEnglishPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const body = (await readJSON(req)) || {};
+  const cls = typeof body.englishClass === 'string' ? body.englishClass.slice(0, 60) : null;
+  const grade = typeof body.grade === 'string' || typeof body.grade === 'number' ? String(body.grade).slice(0, 8) : null;
+  const session = elaPlacement.startSession(cls, grade, Date.now());
+  const view = _eplaceView(session);
+  await db.setProgress(u.id, EPLACE_SESSION_KEY, session);
+  json(res, 200, { active: view });
+}
+async function handleAnswerEnglishPlacement(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const body = (await readJSON(req)) || {};
+  const session = await db.getProgress(u.id, EPLACE_SESSION_KEY);
+  if (!_eplaceLive(session)) return json(res, 409, { error: 'No placement test in progress.' });
+  const answer = (typeof body.answer === 'string' || typeof body.answer === 'number') ? body.answer : '';
+  const out = elaPlacement.answer(session, String(body.id || ''), answer, Date.now());
+  if (!out.ok) return json(res, 409, { error: out.error });
+  if (session.done) return _eplaceFinish(u, session, res, out.pause);
+  const view = _eplaceView(session);
+  await db.setProgress(u.id, EPLACE_SESSION_KEY, session);
+  json(res, 200, { done: false, pause: out.pause, active: view });
+}
+// The student's choice on the optional AP check: { take: true | false }.
+async function handleEnglishPlacementAP(req, res) {
+  const u = await _mplaceGate(req, res); if (!u) return;
+  const body = (await readJSON(req)) || {};
+  const session = await db.getProgress(u.id, EPLACE_SESSION_KEY);
+  if (!_eplaceLive(session)) return json(res, 409, { error: 'No placement test in progress.' });
+  const out = elaPlacement.chooseAP(session, body.take === true);
+  if (!out.ok) return json(res, 409, { error: out.error });
+  if (session.done) return _eplaceFinish(u, session, res, false);
+  const view = _eplaceView(session);
+  await db.setProgress(u.id, EPLACE_SESSION_KEY, session);
+  json(res, 200, { done: false, pause: false, active: view });
+}
+
 // Referral status for the signed-in user. The shareable code IS their public
 // link_code; the client builds the full link as <origin>/?ref=<code>.
 async function handleGetReferral(req, res) {
@@ -3937,6 +4007,10 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/placement/math' && req.method === 'GET') return await handleGetMathPlacement(req, res);
     if (url === '/api/placement/math/start' && req.method === 'POST') return await handleStartMathPlacement(req, res);
     if (url === '/api/placement/math/answer' && req.method === 'POST') return await handleAnswerMathPlacement(req, res);
+    if (url === '/api/placement/english' && req.method === 'GET') return await handleGetEnglishPlacement(req, res);
+    if (url === '/api/placement/english/start' && req.method === 'POST') return await handleStartEnglishPlacement(req, res);
+    if (url === '/api/placement/english/answer' && req.method === 'POST') return await handleAnswerEnglishPlacement(req, res);
+    if (url === '/api/placement/english/ap' && req.method === 'POST') return await handleEnglishPlacementAP(req, res);
     if (url === '/api/me/learning-path' && req.method === 'POST') return await handleSaveLearningPath(req, res);
     if (url.startsWith('/api/school-districts/search') && req.method === 'GET') return await handleSearchSchoolDistricts(req, res);
     if (url === '/api/me/survey' && req.method === 'POST') return await handleSaveSurvey(req, res);

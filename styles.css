@@ -8231,6 +8231,28 @@ html:root[data-cosmetic="rose"]   { --accent: #c65b7c; --accent2: #d67e99; --acc
 .mp-prompt { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm, none); }
 .mp-prompt-title { font-weight: 700; font-size: 17px; color: var(--text); margin-bottom: 2px; }
+/* English placement: reading passages beside the question (Nov 29 2026) */
+.fc-card-panel.mp-panel.mp-wide { max-width: 1120px; }
+.mp-passage { border: 1px solid var(--border); background: var(--card-hi); border-radius: 12px; padding: 16px 18px;
+  color: var(--text); font-size: 16px; line-height: 1.7; overflow-y: auto; max-height: 45vh; margin-bottom: 16px; }
+.mp-passage:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mp-passage p { margin: 0 0 12px; }
+.mp-passage p:last-child { margin-bottom: 0; }
+.mp-ptitle { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0 0 8px; color: var(--text); }
+.mp-pintro { font-style: italic; color: var(--muted); font-size: 14px; }
+.mp-pnum { display: inline-block; min-width: 22px; margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.mp-poem .mp-stanza { margin-bottom: 16px; }
+.mp-blank { letter-spacing: 1px; color: var(--muted); }
+.mp-stem ul { margin: 6px 0 10px 20px; }
+.mp-stem li { margin-bottom: 4px; }
+.mp-stem p { margin: 0 0 10px; }
+.mp-ap { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 12px; margin-top: 14px; }
+.mp-optional { margin-top: 12px; }
+#mpOffer .fc-title, #mpPause .fc-title { padding-right: 44px; }
+@media (min-width: 860px) {
+  .mp-wide .mp-qwrap:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .mp-wide .mp-passage { max-height: 72vh; margin-bottom: 0; }
+}
 @media (max-width: 560px) {
   .fc-card-panel.mp-panel { padding: 22px 16px; max-height: 94vh; }
   .mp-stem { font-size: 16px; }
