@@ -8439,8 +8439,6 @@ html.boot-app #courses-home, html.boot-app #landing { visibility: hidden; }
 .lp-inline-btn { background: none; border: 0; padding: 0; color: var(--text); font: 600 14px var(--font); text-decoration: underline; cursor: pointer; }
 
 /* ---- Motion (only when reveal.js turned it on; never under reduced motion) ---- */
-html.js-reveal .reveal { transition-duration: 450ms, 450ms; transform: translateY(16px); transition-timing-function: var(--lp-ease); }
-html.js-reveal .reveal.is-visible, html.js-reveal .reveal:focus-within { opacity: 1; transform: none; }
 /* Hero: CSS-only entrance that never starts invisible (LCP). */
 html.js-reveal #landing .landing-hero.lp-hero > * { opacity: 1; animation: none; }
 html.js-reveal #landing .lp-hero-text > * { animation: lpRise 420ms var(--lp-ease) both; }
@@ -8449,8 +8447,6 @@ html.js-reveal #landing .lp-hero-text > :nth-child(3) { animation-delay: 120ms; 
 html.js-reveal #landing .lp-hero-text > :nth-child(4) { animation-delay: 160ms; }
 html.js-reveal #landing .lp-chat-hero { animation: lpRise 480ms var(--lp-ease) 120ms both; }
 @keyframes lpRise { from { opacity: .12; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-html.js-reveal .lp-dash.reveal .lp-bar i { transform: scaleX(0); transition: transform 650ms var(--lp-ease) 150ms; }
-html.js-reveal .lp-dash.reveal.is-visible .lp-bar i { transform: scaleX(var(--v)); }
 /* Mistake review: underline draws under the key idea. */
 .lp-mark.lp-draw { animation: lpDraw 450ms var(--lp-ease) both; }
 @keyframes lpDraw { from { background-size: 0 2px; } to { background-size: 100% 2px; } }
@@ -8485,3 +8481,53 @@ html.js-reveal .lp-dash.reveal.is-visible .lp-bar i { transform: scaleX(var(--v)
   .lp-msg { font-size: 14px; }
 }
 .landing-features.lp-band { border: 0 !important; border-radius: 0; }
+
+/* ===================================================================
+   Home page scroll animations (reveal.js). Each element waits, hidden,
+   until it scrolls into view, then plays once. Only opacity and transform
+   animate (no layout shift). Reduced motion: reveal.js never adds
+   .js-reveal, so none of the hidden states below apply.
+   =================================================================== */
+html.js-reveal :is(.reveal, [data-anim]),
+html.js-reveal [data-stagger] > * {
+  --from: translateY(28px);
+  opacity: 0;
+  transform: var(--from);
+  transition: opacity 550ms cubic-bezier(.2,.8,.2,1), transform 750ms cubic-bezier(.16,1,.3,1);
+  transition-delay: calc(var(--i, 0) * var(--step, 80ms));
+}
+html.js-reveal [data-anim="left"], html.js-reveal [data-stagger="left"] > * { --from: translateX(-44px); }
+html.js-reveal [data-anim="right"], html.js-reveal [data-stagger="right"] > * { --from: translateX(44px); }
+html.js-reveal [data-anim="scale"], html.js-reveal [data-stagger="scale"] > * { --from: translateY(24px) scale(.93); }
+html.js-reveal [data-anim="fade"], html.js-reveal [data-stagger="fade"] > * { --from: none; }
+html.js-reveal [data-stagger="pop"] > * { --from: translateY(12px) scale(.85); transition-duration: 350ms, 450ms; }
+html.js-reveal :is(.reveal, [data-anim]).is-visible,
+html.js-reveal [data-stagger].is-visible > *,
+html.js-reveal :is(.reveal, [data-anim]):focus-within,
+html.js-reveal [data-stagger] > :focus-within { opacity: 1; transform: none; }
+/* Jumped past (anchor link, restored scroll): appear finished, no motion. */
+html.js-reveal .no-anim, html.js-reveal .no-anim > *, html.js-reveal .no-anim * { transition: none !important; }
+
+/* Step badges pop after their card lands. */
+html.js-reveal .lp-steps > li .lp-step-num { transform: scale(.2); opacity: 0;
+  transition: transform 500ms cubic-bezier(.34,1.56,.64,1), opacity 200ms ease-out;
+  transition-delay: calc(var(--i, 0) * var(--step, 80ms) + 250ms); }
+html.js-reveal .lp-steps.is-visible > li .lp-step-num { transform: none; opacity: 1; }
+
+/* Trust-strip icons draw a quick turn as they land. */
+html.js-reveal .lp-strip > li svg { transform: rotate(-90deg) scale(.6); transition: transform 600ms cubic-bezier(.16,1,.3,1); transition-delay: calc(var(--i, 0) * var(--step, 80ms) + 120ms); }
+html.js-reveal .lp-strip.is-visible > li svg { transform: none; }
+
+/* Check marks tick in down the list. */
+html.js-reveal .lp-checks li::after { transform: rotate(45deg) scale(0); transition: transform 300ms cubic-bezier(.34,1.56,.64,1); }
+html.js-reveal .lp-split-text.is-visible .lp-checks li::after { transform: rotate(45deg) scale(1); }
+html.js-reveal .lp-split-text.is-visible .lp-checks li:nth-child(1)::after { transition-delay: 450ms; }
+html.js-reveal .lp-split-text.is-visible .lp-checks li:nth-child(2)::after { transition-delay: 550ms; }
+html.js-reveal .lp-split-text.is-visible .lp-checks li:nth-child(3)::after { transition-delay: 650ms; }
+
+/* Parent dashboard: bars grow to their values while the numbers count up. */
+html.js-reveal .lp-dash[data-anim] .lp-bar i { transform: scaleX(0); transition: transform 900ms cubic-bezier(.16,1,.3,1) 200ms; }
+html.js-reveal .lp-dash[data-anim].is-visible .lp-bar i { transform: scaleX(var(--v)); }
+html.js-reveal .lp-dash .lp-bar-row:nth-child(2) i { transition-delay: 300ms; }
+html.js-reveal .lp-dash .lp-bar-row:nth-child(3) i { transition-delay: 400ms; }
+.lp-bar-row b, .lp-dash-stats strong { font-variant-numeric: tabular-nums; }

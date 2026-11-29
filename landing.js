@@ -71,7 +71,7 @@
         var p = document.getElementById(t.getAttribute('aria-controls'));
         if (p) {
           p.hidden = !on;
-          if (on && !reduce) { p.classList.remove('lp-fade'); void p.offsetWidth; p.classList.add('lp-fade'); }
+          if (on && window.atriumReplayStagger) window.atriumReplayStagger(p.querySelector('[data-stagger]'));
         }
       });
       if (focus) tab.focus();

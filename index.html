@@ -343,7 +343,7 @@
   </section>
 
   <!-- 2. Trust strip -->
-  <ul class="lp-strip reveal" aria-label="At a glance">
+  <ul class="lp-strip" data-stagger="up" aria-label="At a glance">
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>Grades 6 to 12, math and English</li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Explains the why, not just the answer</li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg>Parent approval for under-13s</li>
@@ -353,18 +353,18 @@
   <!-- 3. How it works -->
   <section class="lp-section lp-how" aria-labelledby="lpHowTitle">
     <h2 class="landing-h2 lp-h2 reveal" id="lpHowTitle">Start where you are.</h2>
-    <ol class="lp-steps">
-      <li class="lp-step reveal" style="--i:0">
+    <ol class="lp-steps" data-stagger="up">
+      <li class="lp-step">
         <span class="lp-step-num" aria-hidden="true">1</span>
         <h3>Place</h3>
         <p>A placement test, about 25 minutes, finds your starting course and unit. No timer, and you can stop and come back.</p>
       </li>
-      <li class="lp-step reveal" style="--i:1">
+      <li class="lp-step">
         <span class="lp-step-num" aria-hidden="true">2</span>
         <h3>Learn</h3>
         <p>Follow a real course, one skill at a time, with lessons and quizzes that grade themselves.</p>
       </li>
-      <li class="lp-step reveal" style="--i:2">
+      <li class="lp-step">
         <span class="lp-step-num" aria-hidden="true">3</span>
         <h3>Get unstuck</h3>
         <p>Ask Max about the exact question in front of you. He explains the idea, then walks you through it.</p>
@@ -382,21 +382,21 @@
       <button type="button" role="tab" id="lpTabPrep" aria-controls="lpPanelPrep" aria-selected="false" tabindex="-1">Test prep</button>
     </div>
     <div class="lp-panel" role="tabpanel" id="lpPanelMath" aria-labelledby="lpTabMath" tabindex="0">
-      <ul class="lp-chips">
+      <ul class="lp-chips" data-stagger="pop" data-step="25">
         <li>Grade 6 Math</li><li>Grade 7 Math</li><li>Grade 8 Math</li><li>Algebra I</li><li>Geometry</li><li>Algebra II</li>
         <li>Integrated Math I, II, III</li><li>Pre-Calculus</li><li>AP Precalculus</li><li>AP Calculus AB</li><li>AP Calculus BC</li>
         <li>AP Statistics</li><li>Multivariable Calculus</li><li>Financial Math</li><li>Foundations: fractions to integers</li>
       </ul>
     </div>
     <div class="lp-panel" role="tabpanel" id="lpPanelEng" aria-labelledby="lpTabEng" tabindex="0" hidden>
-      <ul class="lp-chips">
+      <ul class="lp-chips" data-stagger="pop" data-step="25">
         <li>Grade 6 English</li><li>Grade 7 English</li><li>Grade 8 English</li><li>Grade 9 English</li>
         <li>Grade 10 English</li><li>Grade 11 English</li><li>Grade 12 English</li><li>AP English Language</li>
         <li>AP English Literature</li><li>Essay Writing Workshop</li><li>Grammar, Usage &amp; Mechanics</li><li>Book study guides</li>
       </ul>
     </div>
     <div class="lp-panel" role="tabpanel" id="lpPanelPrep" aria-labelledby="lpTabPrep" tabindex="0" hidden>
-      <ul class="lp-chips">
+      <ul class="lp-chips" data-stagger="pop" data-step="25">
         <li>SAT Math</li><li>SAT Reading &amp; Writing</li><li>ACT Math</li><li>ACT English &amp; Reading</li>
         <li>Algebra 1 end-of-course review</li><li>Geometry end-of-course review</li><li>English end-of-course review</li>
       </ul>
@@ -406,17 +406,17 @@
   <!-- 5. Max -->
   <section class="landing-features lp-band lp-max" aria-labelledby="lpMaxTitle">
     <div class="lp-split">
-      <div class="lp-split-text">
-        <h2 class="landing-h2 lp-h2 reveal" id="lpMaxTitle">Got one wrong? Max shows you why.</h2>
-        <p class="lp-sub reveal">Stuck on number 7 at 11pm? Max sees the exact question you're on, explains the idea behind it, and works a similar example with you.</p>
-        <ul class="lp-checks reveal">
+      <div class="lp-split-text" data-stagger="left">
+        <h2 class="landing-h2 lp-h2" id="lpMaxTitle">Got one wrong? Max shows you why.</h2>
+        <p class="lp-sub">Stuck on number 7 at 11pm? Max sees the exact question you're on, explains the idea behind it, and works a similar example with you.</p>
+        <ul class="lp-checks">
           <li>Reads your answer and finds where it went off track</li>
           <li>Explains with steps and everyday examples, not just the result</li>
           <li>Only teaches math and English, nothing else</li>
         </ul>
-        <p class="lp-fine reveal">Max is an AI, not a person, and he can make mistakes. Check each step, and ask him to explain again if something looks off.</p>
+        <p class="lp-fine">Max is an AI, not a person, and he can make mistakes. Check each step, and ask him to explain again if something looks off.</p>
       </div>
-      <figure class="lp-review reveal" data-lp-review aria-labelledby="lpReviewCap">
+      <figure class="lp-review" data-anim="right" data-lp-review aria-labelledby="lpReviewCap">
         <div class="lp-review-q" aria-hidden="true">
           <div class="lp-review-label">Quiz · Inequalities</div>
           <div class="lp-review-stem">Solve: −2x &gt; 8</div>
@@ -437,8 +437,8 @@
   <section class="lp-section lp-practice" aria-labelledby="lpPracticeTitle">
     <h2 class="landing-h2 lp-h2 reveal" id="lpPracticeTitle">A little practice, every day.</h2>
     <p class="landing-section-sub lp-sub reveal">A new problem of the day, flashcard decks for any topic, and a planner that spaces out your reviews.</p>
-    <div class="lp-practice-grid">
-      <div class="lp-card lp-pod reveal" style="--i:0">
+    <div class="lp-practice-grid" data-stagger="scale">
+      <div class="lp-card lp-pod">
         <div class="lp-card-label">Try today's sample problem</div>
         <p class="lp-pod-q" id="lpPodQ">A jacket costs $60 and is 25% off. What is the sale price?</p>
         <div class="lp-pod-choices" role="group" aria-labelledby="lpPodQ">
@@ -449,7 +449,7 @@
         </div>
         <p class="lp-pod-feedback" id="lpPodFeedback" role="status" aria-live="polite"></p>
       </div>
-      <div class="lp-card lp-flash reveal" style="--i:1">
+      <div class="lp-card lp-flash">
         <div class="lp-card-label">Flashcards</div>
         <button type="button" class="lp-flip" data-lp-flip aria-pressed="false">
           <span class="lp-flip-inner">
@@ -465,25 +465,25 @@
   <!-- 7. Parents -->
   <section class="landing-features lp-band lp-parents" id="parents" aria-labelledby="lpParentsTitle" tabindex="-1">
     <div class="lp-split">
-      <div class="lp-split-text">
-        <h2 class="landing-h2 lp-h2 reveal" id="lpParentsTitle">For parents: see progress without hovering.</h2>
-        <p class="lp-sub reveal">Link your account to your child's and get a dashboard with what they studied, quiz results, the topics they're finding hard, and a weekly email summary.</p>
-        <ul class="lp-checks reveal">
+      <div class="lp-split-text" data-stagger="left">
+        <h2 class="landing-h2 lp-h2" id="lpParentsTitle">For parents: see progress without hovering.</h2>
+        <p class="lp-sub">Link your account to your child's and get a dashboard with what they studied, quiz results, the topics they're finding hard, and a weekly email summary.</p>
+        <ul class="lp-checks">
           <li>Under 13? Your child gets a link code. You create a parent account and approve theirs before they start.</li>
           <li>You see progress, not private chats. Conversations with Max aren't stored.</li>
           <li>Download or delete your child's data at any time.</li>
         </ul>
       </div>
-      <figure class="lp-dash reveal" aria-label="Example parent dashboard with sample data">
+      <figure class="lp-dash" data-anim="right" aria-label="Example parent dashboard with sample data">
         <div class="lp-dash-head"><span class="lp-avatar lp-avatar-alt" aria-hidden="true">J</span><div><strong>Jordan</strong><span class="lp-chat-sub">Grade 8 · Example data</span></div></div>
         <div class="lp-dash-stats">
-          <div><strong>6</strong><span>quizzes this week</span></div>
+          <div><strong data-count="6">6</strong><span>quizzes this week</span></div>
           <div><strong>2h 40m</strong><span>time studying</span></div>
         </div>
         <div class="lp-bars">
-          <div class="lp-bar-row"><span>Ratios &amp; percent</span><div class="lp-bar"><i style="--v:.9"></i></div><b>90%</b></div>
-          <div class="lp-bar-row"><span>Linear equations</span><div class="lp-bar"><i style="--v:.72"></i></div><b>72%</b></div>
-          <div class="lp-bar-row lp-weak"><span>Exponents</span><div class="lp-bar"><i style="--v:.45"></i></div><b>45%</b></div>
+          <div class="lp-bar-row"><span>Ratios &amp; percent</span><div class="lp-bar"><i style="--v:.9"></i></div><b data-count="90" data-suffix="%">90%</b></div>
+          <div class="lp-bar-row"><span>Linear equations</span><div class="lp-bar"><i style="--v:.72"></i></div><b data-count="72" data-suffix="%">72%</b></div>
+          <div class="lp-bar-row lp-weak"><span>Exponents</span><div class="lp-bar"><i style="--v:.45"></i></div><b data-count="45" data-suffix="%">45%</b></div>
         </div>
         <figcaption class="lp-chat-cap"><span>Example dashboard with made-up data.</span></figcaption>
       </figure>
@@ -493,21 +493,21 @@
   <!-- 8. Safety and privacy -->
   <section class="lp-section lp-safety" aria-labelledby="lpSafetyTitle">
     <h2 class="landing-h2 lp-h2 reveal" id="lpSafetyTitle">Built for kids, on purpose.</h2>
-    <ul class="lp-promises">
-      <li class="reveal" style="--i:0"><h3>An AI, and it says so</h3><p>Max is an AI, not a person, and he only teaches math and English.</p></li>
-      <li class="reveal" style="--i:1"><h3>Help when it matters</h3><p>If a student writes something that suggests they're in danger, Max stops tutoring and points them to people who can help, starting with the 988 Lifeline.</p></li>
-      <li class="reveal" style="--i:2"><h3>No ads, no selling</h3><p>No ads, no tracking pixels, and we never sell student data.</p></li>
-      <li class="reveal" style="--i:3"><h3>Not used to train AI</h3><p>Our AI provider's terms don't allow it to train its models on your child's messages.</p></li>
-      <li class="reveal" style="--i:4"><h3>Parents in control</h3><p>Under-13s need a parent's consent, and parents can download or delete their child's data anytime.</p></li>
+    <ul class="lp-promises" data-stagger="up">
+      <li><h3>An AI, and it says so</h3><p>Max is an AI, not a person, and he only teaches math and English.</p></li>
+      <li><h3>Help when it matters</h3><p>If a student writes something that suggests they're in danger, Max stops tutoring and points them to people who can help, starting with the 988 Lifeline.</p></li>
+      <li><h3>No ads, no selling</h3><p>No ads, no tracking pixels, and we never sell student data.</p></li>
+      <li><h3>Not used to train AI</h3><p>Our AI provider's terms don't allow it to train its models on your child's messages.</p></li>
+      <li><h3>Parents in control</h3><p>Under-13s need a parent's consent, and parents can download or delete their child's data anytime.</p></li>
     </ul>
     <p class="lp-links reveal"><a href="/ai-safety" onclick="showAiSafety(); return false;">How Max works</a><span aria-hidden="true">·</span><a href="/privacy" onclick="showPrivacy(); return false;">Privacy policy</a></p>
   </section>
 
   <!-- 9. Pricing (payments.js switches this card to "free for now" while the paywall is off) -->
-  <section class="landing-pricing lp-pricing reveal" aria-labelledby="lpPriceTitle">
-    <h2 class="landing-h2 lp-h2" id="lpPriceTitle">Pricing</h2>
-    <p class="landing-section-sub lp-sub">Every course is free to start. Pro adds Max and the extra study tools.</p>
-    <div class="pricing-grid">
+  <section class="landing-pricing lp-pricing" aria-labelledby="lpPriceTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpPriceTitle">Pricing</h2>
+    <p class="landing-section-sub lp-sub reveal">Every course is free to start. Pro adds Max and the extra study tools.</p>
+    <div class="pricing-grid" data-stagger="up" data-step="120">
 
       <div class="pricing-card pricing-card-free">
         <div class="pricing-badge">Free forever</div>
@@ -552,7 +552,7 @@
 
   <section class="landing-faq lp-faq" aria-labelledby="lpFaqTitle">
     <h2 class="landing-h2 lp-h2 reveal" id="lpFaqTitle">Questions</h2>
-    <div class="faq-list">
+    <div class="faq-list" data-stagger="up" data-step="50">
       <details class="faq-item">
         <summary>How is Max different from ChatGPT?</summary>
         <p>Max is built into every lesson and quiz, so he sees the exact question you're on and your grade. He only teaches math and English, leads with the reasoning instead of a bare answer, and your conversations with him aren't stored.</p>
@@ -589,7 +589,7 @@
   </section>
 
   <!-- Closing call to action -->
-  <section class="lp-final reveal" aria-labelledby="lpFinalTitle">
+  <section class="lp-final" data-anim="scale" aria-labelledby="lpFinalTitle">
     <h2 class="landing-h2 lp-h2" id="lpFinalTitle">Find your starting point.</h2>
     <p class="lp-sub">Take the free placement test and start at the right level.</p>
     <button class="cta-primary" type="button" onclick="openAuth('signup')">Take the free placement test</button>
