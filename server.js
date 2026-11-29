@@ -111,13 +111,16 @@ function estimateAiCost(model, inputChars, maxTokens) {
   return computeCost(model, { input_tokens: Math.ceil(inputChars / 3.5), output_tokens: maxTokens });
 }
 
-// ---- AI spending limits (in memory; reset at UTC midnight and on restart) ----
-// AI_FREE_DAILY_USD       free features (grading etc.) per account per day
+// ---- AI spending limits ----
+// AI_USER_DAILY_USD       every AI feature, per account per UTC day ($0.50).
+//                         Saved in the database (progress key ai_daily_v1),
+//                         so a restart or deploy doesn't reset it.
 // AI_SITE_FREE_DAILY_USD  free features, whole site, per day
 // AI_SITE_DAILY_USD       every AI call on the site, per day (hard stop)
-const AI_FREE_DAILY_USD = Number(process.env.AI_FREE_DAILY_USD) || 0.5;
+const AI_USER_DAILY_USD = Number(process.env.AI_USER_DAILY_USD) || 0.5;
 const AI_SITE_FREE_DAILY_USD = Number(process.env.AI_SITE_FREE_DAILY_USD) || 25;
 const AI_SITE_DAILY_USD = Number(process.env.AI_SITE_DAILY_USD) || 300;
+const AI_DAILY_KEY = 'ai_daily_v1';
 const AI_MAX_CONCURRENT = 3;
 const aiSpend = { day: '', site: 0, siteFree: 0, users: new Map() };
 const aiInflight = new Map(); // userId -> { n, usd }
@@ -125,6 +128,19 @@ let aiInflightUsd = 0;
 function rollAiDay() {
   const d = new Date().toISOString().slice(0, 10);
   if (aiSpend.day !== d) { aiSpend.day = d; aiSpend.site = 0; aiSpend.siteFree = 0; aiSpend.users.clear(); }
+}
+// Today's spend for an account, read from the database the first time.
+async function userSpentToday(userId) {
+  rollAiDay();
+  if (!aiSpend.users.has(userId)) {
+    let usd = 0;
+    try {
+      const rec = await db.getProgress(userId, AI_DAILY_KEY);
+      if (rec && rec.day === aiSpend.day && Number.isFinite(rec.usd)) usd = rec.usd;
+    } catch (_) { /* treat as 0 */ }
+    if (!aiSpend.users.has(userId)) aiSpend.users.set(userId, usd);
+  }
+  return aiSpend.users.get(userId);
 }
 function reservedFor(userId) { const r = aiInflight.get(userId); return r ? r.usd : 0; }
 // Hold a call's worst-case cost until it finishes. Returns the release.
@@ -139,19 +155,20 @@ function aiReserve(userId, usd) {
   };
 }
 // Returns a message when this call must not go ahead, else null.
-function aiSpendBlock(userId, estUsd, isFree) {
-  rollAiDay();
+async function aiSpendBlock(userId, estUsd, isFree) {
+  if (!userId) return 'Sign in to use AI features.';
+  const spent = await userSpentToday(userId);
   if (aiSpend.site + aiInflightUsd + estUsd > AI_SITE_DAILY_USD) {
     console.warn('AI site daily limit reached:', aiSpend.site.toFixed(2));
     return 'Max is taking a break for the rest of the day. Please try again tomorrow.';
   }
   const r = aiInflight.get(userId);
   if (r && r.n >= AI_MAX_CONCURRENT) return 'Too many AI requests at once. Wait for the last one to finish.';
-  if (isFree) {
-    if (aiSpend.siteFree + estUsd > AI_SITE_FREE_DAILY_USD) return 'AI grading is busy today. Your answers are checked against the answer key instead.';
-    if ((aiSpend.users.get(userId) || 0) + reservedFor(userId) + estUsd > AI_FREE_DAILY_USD) {
-      return "You've used today's free AI. It resets at midnight UTC.";
-    }
+  if (isFree && aiSpend.siteFree + estUsd > AI_SITE_FREE_DAILY_USD) return 'AI grading is busy today. Your answers are checked against the answer key instead.';
+  // Every AI feature counts toward the account's daily limit. A call is
+  // allowed only if its worst case fits in what's left, so the limit holds.
+  if (spent + reservedFor(userId) + estUsd > AI_USER_DAILY_USD) {
+    return "You've reached today's AI limit. It resets at midnight UTC (7pm Eastern).";
   }
   return null;
 }
@@ -159,9 +176,12 @@ function noteAiSpend(entry) {
   if (!entry || !Number.isFinite(entry.costUsd) || entry.costUsd <= 0) return;
   rollAiDay();
   aiSpend.site += entry.costUsd;
-  if (FREE_AI_INTENTS.has(entry.intent)) {
-    aiSpend.siteFree += entry.costUsd;
-    if (entry.userId) aiSpend.users.set(entry.userId, (aiSpend.users.get(entry.userId) || 0) + entry.costUsd);
+  if (FREE_AI_INTENTS.has(entry.intent)) aiSpend.siteFree += entry.costUsd;
+  const uid = entry.userId || entry.triggeredBy;
+  if (uid) {
+    const usd = (aiSpend.users.get(uid) || 0) + entry.costUsd;
+    aiSpend.users.set(uid, usd);
+    db.setProgress(uid, AI_DAILY_KEY, { day: aiSpend.day, usd }).catch(() => {});
   }
 }
 
@@ -212,12 +232,10 @@ function recordAiUsage(entry) {
 // { status, body } to send back. Open access while the paywall is off.
 async function proAiBlock(u, estUsd) {
   const est = Number.isFinite(estUsd) ? estUsd : 0.05;
-  if (u) {
-    const site = aiSpendBlock(u.id, est, false);
-    if (site) return { status: 429, error: site, code: 'ai_limit' };
-  }
-  if (!stripeLib.isConfigured()) return null;
   if (!u) return { status: 401, error: 'Sign in to use this.', code: 'signin_required' };
+  const site = await aiSpendBlock(u.id, est, false);
+  if (site) return { status: 429, error: site, code: 'ai_limit' };
+  if (!stripeLib.isConfigured()) return null;
   if (!stripeLib.isActiveStatus(u.subscription_status)) {
     return { status: 402, error: 'This is a Pro feature. Start a free trial to use it.', code: 'upgrade_required' };
   }
@@ -2071,7 +2089,7 @@ function sanitizeLessonMath(content) {
   return out;
 }
 
-async function generateLesson({ courseTitle, bookTitle, sectionTitle, sectionKind, sampleQuestions, studentName, curriculumLesson, forUser }) {
+async function generateLesson({ courseTitle, bookTitle, sectionTitle, sectionKind, sampleQuestions, studentName, curriculumLesson, forUser, triggeredBy }) {
   const seedLines = (sampleQuestions || []).slice(0, 6)
     .map((q, i) => `${i + 1}. (${q.type || 'regular'}) ${q.q} → ${q.answer}`)
     .join('\n');
@@ -2123,6 +2141,7 @@ Write the lesson now, following the headings and rules in the system prompt exac
     const cost = computeCost(model, usage);
     recordAiUsage({
       userId: forUser ? forUser.id : null,
+      triggeredBy: triggeredBy ? triggeredBy.id : null,
       userEmail: forUser ? forUser.email : '(lesson-prebuild)',
       intent: 'lesson',
       model,
@@ -2176,7 +2195,7 @@ async function handleGetLesson(req, res) {
     const blk = await proAiBlock(u, 0.06);
     if (blk) return json(res, blk.status, { error: blk.error, code: blk.code });
   } else {
-    const site = aiSpendBlock(u.id, 0.06, false);
+    const site = await aiSpendBlock(u.id, 0.06, false);
     if (site) return json(res, 429, { error: site, code: 'ai_limit' });
   }
 
@@ -2189,6 +2208,7 @@ async function handleGetLesson(req, res) {
       sectionKind,
       sampleQuestions: job.sampleQuestions,
       curriculumLesson: job.curriculumLesson || null,
+      triggeredBy: u,
     } : {
       courseTitle: String(body.courseTitle || '').slice(0, 200),
       bookTitle: String(body.bookTitle || '').slice(0, 200),
@@ -2482,7 +2502,7 @@ Generate exactly 5 quiz questions covering this lesson.${meta.commonMisconceptio
   if (result.usage) {
     const usage = result.usage;
     recordAiUsage({
-      userId: null, userEmail: '(curriculum-quiz-gen)', intent: 'gen-questions', model,
+      userId: null, triggeredBy: meta.triggeredBy || null, userEmail: '(curriculum-quiz-gen)', intent: 'gen-questions', model,
       inputTokens: usage.input_tokens || 0,
       outputTokens: usage.output_tokens || 0,
       cacheReadTokens: usage.cache_read_input_tokens || 0,
@@ -2546,7 +2566,7 @@ async function handleGetCurriculumQuiz(req, res) {
   }
   if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
   if (!aiAllowance(req, res, u)) return;
-  { const site = aiSpendBlock(u.id, 0.05, false); if (site) return json(res, 429, { error: site, code: 'ai_limit' }); }
+  { const site = await aiSpendBlock(u.id, 0.05, false); if (site) return json(res, 429, { error: site, code: 'ai_limit' }); }
   let result;
   try {
     result = await generateCurriculumQuiz({
@@ -2558,6 +2578,7 @@ async function handleGetCurriculumQuiz(req, res) {
       keyVocabulary: lesson.key_vocabulary,
       ccssCode: lesson.ccss_code,
       commonMisconceptions: lesson.common_misconceptions,
+      triggeredBy: u.id,
     });
   } catch (e) {
     console.error('curriculum quiz gen failed:', e.message);
@@ -3285,7 +3306,7 @@ async function handlePostPODAttempt(req, res) {
   // too, so a right answer is never rejected because the canonical answer is
   // stored as LaTeX.
   const previous = await db.getMyPODAttempt(u.id, today);
-  const aiOk = !previous && !consentBlocked(u) && !ageMissing(u) && !aiSpendBlock(u.id, 0.002, true);
+  const aiOk = !previous && !consentBlocked(u) && !ageMissing(u) && !(await aiSpendBlock(u.id, 0.002, true));
   let correct = _localAnswerMatch(userAnswer, pick.correct_answer);
   if (aiOk && !correct) {
     try {
@@ -3801,12 +3822,13 @@ async function handleUnsubscribe(req, res) {
 async function handleGetAiAllowance(req, res) {
   const u = await currentUser(req);
   if (!u) return json(res, 401, { error: 'Not signed in.' });
+  const daily = { todayUsd: await userSpentToday(u.id), dailyLimitUsd: AI_USER_DAILY_USD };
   if (!stripeLib.isConfigured() || !stripeLib.isActiveStatus(u.subscription_status)) {
-    return json(res, 200, { billing: false });
+    return json(res, 200, Object.assign({ billing: false }, daily));
   }
   const ledger = await db.getProgress(u.id, AI_BILLING_KEY);
   const a = billingLib.allowance(ledger, { trialing: u.subscription_status === 'trialing' });
-  json(res, 200, Object.assign({ billing: true, trialing: u.subscription_status === 'trialing', unbilledUsd: billingLib.unbilledUsd(ledger) }, a));
+  json(res, 200, Object.assign({ billing: true, trialing: u.subscription_status === 'trialing', unbilledUsd: billingLib.unbilledUsd(ledger) }, a, daily));
 }
 
 // ---------- Stripe routes ----------
@@ -4066,7 +4088,7 @@ async function proxyClaude(req, res) {
     const blk = await proAiBlock(caller, estUsd);
     if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
   }
-  const spendBlk = aiSpendBlock(caller.id, estUsd, isFreeIntent);
+  const spendBlk = await aiSpendBlock(caller.id, estUsd, isFreeIntent);
   if (spendBlk) return json(res, 429, { error: { message: spendBlk, code: 'ai_limit' } });
 
   // Grading quiz answers gets its own, larger hourly allowance, so chat

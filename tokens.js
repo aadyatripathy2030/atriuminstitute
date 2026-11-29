@@ -201,7 +201,11 @@
     box.classList.add('hidden');
     try {
       const a = await fetchJSON('/api/me/ai-allowance');
-      if (!a.billing) return;
+      const day = a.dailyLimitUsd ? ` Today: ${money(Math.min(a.todayUsd || 0, a.dailyLimitUsd))} of your ${money(a.dailyLimitUsd)} daily AI limit (resets at midnight UTC).` : '';
+      if (!a.billing) {
+        if (day) { box.textContent = day.trim(); box.classList.remove('hidden'); }
+        return;
+      }
       const used = money(Math.min(a.usedUsd, a.includedUsd));
       let text = `Pro includes ${money(a.includedUsd)} of AI use each month. Used so far this month: ${used} of ${money(a.includedUsd)}.`;
       if (a.trialing) text += ` During your free trial, AI features pause at ${money(a.includedUsd)} until the 1st.`;
@@ -209,7 +213,7 @@
         text += ` Use beyond that is billed at cost, up to ${money(a.overageCapUsd)} extra a month.`;
         if (a.overageUsd > 0) text += ` Extra this month: ${money(a.overageUsd)}.`;
       }
-      box.textContent = text;
+      box.textContent = text + day;
       box.classList.remove('hidden');
     } catch (_) { /* leave hidden */ }
   }
