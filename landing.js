@@ -11,56 +11,53 @@
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
   // ---------- Chat demos ----------
+  // Every message keeps its place in the layout (visibility, not display),
+  // so the card is its final size from the first paint and nothing jumps.
+  var animOn = document.documentElement.classList.contains('lp-anim');
   function setupChat(fig) {
     var body = fig.querySelector('.lp-chat-body');
     var replay = fig.querySelector('[data-lp-replay]');
     if (!body) return;
     var msgs = $$('.lp-msg', body);
-    var marks = $$('.lp-mark', body);
     var timers = [];
     var played = false;
-    function clear() { timers.forEach(clearTimeout); timers = []; var t = body.querySelector('.lp-typing'); if (t) t.remove(); }
-    function showAll() { clear(); msgs.forEach(function (m) { m.style.display = ''; }); if (replay) replay.hidden = !played; }
     function at(ms, fn) { timers.push(setTimeout(fn, ms)); }
+    function finish() {
+      timers.forEach(clearTimeout); timers = [];
+      msgs.forEach(function (m) { m.classList.remove('lp-typing-now'); m.classList.add('lp-shown'); });
+      body.classList.add('lp-done');
+      if (replay) replay.hidden = !played;
+    }
+    function reveal(m) {
+      m.classList.remove('lp-typing-now'); m.classList.add('lp-shown');
+      if (m.animate) m.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      $$('.lp-mark', m).forEach(function (mk) { mk.classList.remove('lp-draw'); void mk.offsetWidth; mk.classList.add('lp-draw'); });
+    }
     function play() {
-      clear(); played = true;
+      timers.forEach(clearTimeout); timers = [];
+      played = true;
       if (replay) replay.hidden = true;
-      // Reserve the final height so nothing below shifts (no CLS).
-      body.style.minHeight = body.offsetHeight + 'px';
-      msgs.forEach(function (m) { m.style.display = 'none'; });
-      marks.forEach(function (m) { m.classList.remove('lp-draw'); });
-      var t = 250;
+      body.classList.remove('lp-done');
+      msgs.forEach(function (m) { m.classList.remove('lp-shown', 'lp-typing-now'); });
+      var t = 300;
       msgs.forEach(function (m) {
-        var isMax = m.classList.contains('lp-max');
-        if (isMax) {
-          at(t, function () { var d = document.createElement('div'); d.className = 'lp-typing'; d.innerHTML = '<i></i><i></i><i></i>'; body.appendChild(d); });
-          t += 550;
+        if (m.classList.contains('lp-max')) {
+          at(t, function () { m.classList.add('lp-typing-now'); });
+          t += 600;
         }
-        at(t, function () {
-          var d = body.querySelector('.lp-typing'); if (d) d.remove();
-          m.style.display = '';
-          if (m.animate) m.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
-          $$('.lp-mark', m).forEach(function (mk) { mk.classList.add('lp-draw'); });
-        });
-        t += isMax ? 500 : 420;
+        at(t, function () { reveal(m); });
+        t += 450;
       });
-      at(t, function () { body.style.minHeight = ''; if (replay) replay.hidden = false; });
+      at(t, finish);
     }
     if (replay) replay.addEventListener('click', play);
-    if (reduce || !('IntersectionObserver' in window)) { showAll(); return; }
+    if (!animOn || reduce || !('IntersectionObserver' in window)) { finish(); return; }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.isIntersecting && !played && body.offsetHeight > 0) { io.disconnect(); play(); }
+        if (e.isIntersecting && !played) { io.disconnect(); play(); }
       });
     }, { threshold: 0.45 });
     io.observe(fig);
-    // #landing starts hidden; observe again once it's shown.
-    var landing = document.getElementById('landing');
-    if (landing && 'MutationObserver' in window) {
-      new MutationObserver(function () {
-        if (!played && !landing.classList.contains('hidden')) { io.disconnect(); io.observe(fig); }
-      }).observe(landing, { attributes: true, attributeFilter: ['class'] });
-    }
   }
 
   // ---------- Tabs ----------
@@ -138,6 +135,7 @@
   }
 
   function start() {
+    window.__lpReady = true;
     try {
       $$('[data-lp-chat], [data-lp-review]').forEach(setupChat);
       $$('.lp-tabs[role="tablist"]').forEach(setupTabs);

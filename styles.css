@@ -8311,10 +8311,18 @@ html:root[data-cosmetic="rose"]   { --accent: #c65b7c; --accent2: #d67e99; --acc
 .lp-me { align-self: flex-end; background: #0A2472; color: #FFFFFF; border-bottom-right-radius: 5px; }
 .lp-max { align-self: flex-start; background: var(--card-hi); color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
 :root[data-theme="dark"] .lp-me { background: #E0187B; }
-.lp-typing { align-self: flex-start; display: inline-flex; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--card-hi); border: 1px solid var(--border); }
-.lp-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: lpDot 900ms ease-in-out infinite; }
-.lp-typing i:nth-child(2) { animation-delay: 150ms; } .lp-typing i:nth-child(3) { animation-delay: 300ms; }
-@keyframes lpDot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+/* Chat demo states (landing.js). Messages keep their space the whole time,
+   so the card never changes size: not-yet-sent messages are invisible, and a
+   Max message shows "typing" dots inside its own bubble before its text. */
+html.lp-anim .lp-chat-body:not(.lp-done) .lp-msg:not(.lp-shown) { visibility: hidden; }
+html.lp-anim .lp-chat-body .lp-msg.lp-typing-now { visibility: visible; color: transparent; position: relative; }
+.lp-msg.lp-typing-now .lp-mark { background-size: 0 2px; }
+.lp-msg.lp-typing-now::after { content: ""; position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: var(--muted); box-shadow: 10px 0 0 var(--muted), 20px 0 0 var(--muted); animation: lpDot 800ms ease-in-out infinite; }
+@keyframes lpDot { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+/* Boot: on "/" show the home page from the first paint (see index.html head). */
+html.boot-landing #landing.hidden { display: block !important; }
+html.boot-landing #courses-home { display: none !important; }
 .lp-chat-cap { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .lp-replay { background: none; border: 1px solid var(--border-strong); color: var(--text); border-radius: 999px; padding: 4px 12px; font: 600 12px var(--font); cursor: pointer; }
 .lp-replay:hover { background: var(--wash); }

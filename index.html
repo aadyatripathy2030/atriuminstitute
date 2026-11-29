@@ -88,6 +88,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <script>try{if(localStorage.getItem('atrium_theme_v1')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<script>
+  // First paint on "/" is the marketing home page, not the app's course list
+  // (auth.js decides the real view once scripts load and drops boot-landing).
+  // lp-anim: the home page chat demos start empty and type in (landing.js);
+  // if landing.js never signals ready, show them in full after 6s.
+  (function(){var d=document.documentElement,p=location.pathname;
+    if(p==='/'||p==='/index.html'){d.classList.add('boot-landing');setTimeout(function(){d.classList.remove('boot-landing')},8000);}
+    var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!r&&'IntersectionObserver' in window){d.classList.add('lp-anim');setTimeout(function(){if(!window.__lpReady)d.classList.remove('lp-anim')},6000);}
+  })();
+</script>
 <link rel="stylesheet" href="/styles.css" />
 <script>
   window.MathJax = {

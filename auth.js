@@ -92,6 +92,9 @@
   ];
   function hideAllTopLevel() {
     for (const id of TOP_LEVEL_IDS) hide(el(id));
+    // The first real navigation ends the boot-time "show the home page" state
+    // set by the inline script in index.html.
+    document.documentElement.classList.remove('boot-landing');
   }
   // Exposed so parent.js / activity.js / profile.js / tokens.js can all
   // share the same single source of truth for "what counts as a top-level
@@ -101,6 +104,7 @@
   function showLanding() {
     hideAllTopLevel();
     show(el('landing'));
+    document.documentElement.classList.remove('boot-landing');
   }
 
   function showAuthGate(initialMode) {
