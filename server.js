@@ -52,11 +52,10 @@ function computeCost(model, usage) {
 // Per-user AI billing ledger key (generic KV store; no schema change).
 const AI_BILLING_KEY = 'ai_billing_v1';
 
-// AI features that stay free for everyone (and never count toward a Pro
-// subscriber's monthly AI allowance): grading quiz answers, the onboarding
-// course recommendation, and the Activity page summary. Everything else that
-// calls the model (Max chat, hints, mistake walk-throughs, AI flashcards,
-// Snap & Solve, study plans) is Pro.
+// Every AI feature is for paying subscribers only (see hasPaidAi). These
+// small ones (grading quiz answers, the onboarding course recommendation,
+// the Activity page summary) don't count toward a subscriber's monthly AI
+// allowance; free accounts get the answer-key check instead of AI grading.
 const FREE_AI_INTENTS = new Set(['grade', 'recommendation', 'activity_summary']);
 
 // Per-feature limits for /api/claude, set on the server. `maxTokens` caps
@@ -230,13 +229,23 @@ function recordAiUsage(entry) {
 
 // Pro gate for AI features. Returns null when the call may go ahead, or
 // { status, body } to send back. Open access while the paywall is off.
+function hasPaidAi(u) {
+  return !!u && (isOwner(u) || stripeLib.isActiveStatus(u.subscription_status));
+}
+
 async function proAiBlock(u, estUsd) {
   const est = Number.isFinite(estUsd) ? estUsd : 0.05;
   if (!u) return { status: 401, error: 'Sign in to use this.', code: 'signin_required' };
+  // Only paying (or card-on-file trial) subscribers reach the AI provider.
+  // The site owner is exempt so lessons can be built and tested. This holds
+  // even when the paywall is switched off: then nobody else gets AI.
+  if (!hasPaidAi(u)) {
+    return { status: 402, error: 'This is a Pro feature. Start a free trial to use it.', code: 'upgrade_required' };
+  }
   const site = await aiSpendBlock(u.id, est, false);
   if (site) return { status: 429, error: site, code: 'ai_limit' };
   if (!stripeLib.isConfigured()) return null;
-  if (!stripeLib.isActiveStatus(u.subscription_status)) {
+  if (!stripeLib.isActiveStatus(u.subscription_status) && !isOwner(u)) {
     return { status: 402, error: 'This is a Pro feature. Start a free trial to use it.', code: 'upgrade_required' };
   }
   const ledger = await db.getProgress(u.id, AI_BILLING_KEY);
@@ -2191,12 +2200,11 @@ async function handleGetLesson(req, res) {
   // A shared lesson is written once for everyone. A lesson just for this
   // student (a "regenerate", or a section the server doesn't know) is a Pro
   // AI feature and counts toward their monthly AI allowance.
-  if (!shareable && !isOwner(u)) {
+  // Writing a lesson uses the AI, so only paying subscribers (or the owner)
+  // can cause one to be written. Lessons already written are free to read.
+  {
     const blk = await proAiBlock(u, 0.06);
-    if (blk) return json(res, blk.status, { error: blk.error, code: blk.code });
-  } else {
-    const site = await aiSpendBlock(u.id, 0.06, false);
-    if (site) return json(res, 429, { error: site, code: 'ai_limit' });
+    if (blk) return json(res, blk.status, { error: blk.status === 402 ? 'The step-by-step lesson for this section is part of Pro.' : blk.error, code: blk.code });
   }
 
   let result;
@@ -2566,7 +2574,7 @@ async function handleGetCurriculumQuiz(req, res) {
   }
   if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
   if (!aiAllowance(req, res, u)) return;
-  { const site = await aiSpendBlock(u.id, 0.05, false); if (site) return json(res, 429, { error: site, code: 'ai_limit' }); }
+  { const blk = await proAiBlock(u, 0.05); if (blk) return json(res, blk.status, { error: blk.status === 402 ? 'New quizzes are written by Max, which is part of Pro.' : blk.error, code: blk.code }); }
   let result;
   try {
     result = await generateCurriculumQuiz({
@@ -3306,7 +3314,7 @@ async function handlePostPODAttempt(req, res) {
   // too, so a right answer is never rejected because the canonical answer is
   // stored as LaTeX.
   const previous = await db.getMyPODAttempt(u.id, today);
-  const aiOk = !previous && !consentBlocked(u) && !ageMissing(u) && !(await aiSpendBlock(u.id, 0.002, true));
+  const aiOk = !previous && hasPaidAi(u) && !consentBlocked(u) && !ageMissing(u) && !(await aiSpendBlock(u.id, 0.002, true));
   let correct = _localAnswerMatch(userAnswer, pick.correct_answer);
   if (aiOk && !correct) {
     try {
@@ -4083,11 +4091,10 @@ async function proxyClaude(req, res) {
   // dollar allowance per account; Pro features count against the monthly
   // allowance, with this call's worst-case cost reserved up front so
   // parallel requests can't run past it.
+  // Every feature, grading included, is for paying subscribers only.
   const isFreeIntent = FREE_AI_INTENTS.has(intent);
-  if (!isFreeIntent) {
-    const blk = await proAiBlock(caller, estUsd);
-    if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
-  }
+  const blk = await proAiBlock(caller, estUsd);
+  if (blk) return json(res, blk.status, { error: { message: blk.error, code: blk.code } });
   const spendBlk = await aiSpendBlock(caller.id, estUsd, isFreeIntent);
   if (spendBlk) return json(res, 429, { error: { message: spendBlk, code: 'ai_limit' } });
 

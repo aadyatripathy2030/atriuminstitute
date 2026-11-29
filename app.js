@@ -2538,7 +2538,8 @@ async function startQuiz(bookId, sIdx, opts) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || `Could not load quiz (${res.status})`);
+        if (res.status === 402 && typeof window.openUpgradeModal === 'function') window.openUpgradeModal();
+        else alert(data.error || `Could not load quiz (${res.status})`);
         if (startBtn) { startBtn.disabled = false; startBtn.textContent = origLabel || 'Start Quiz →'; }
         return;
       }

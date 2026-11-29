@@ -281,6 +281,7 @@
       }
       if (!buf.trim()) body.innerHTML = '<p>No summary right now. Take a quiz or two and refresh.</p>';
     } catch (e) {
+      if (e && e.status === 402) { body.innerHTML = '<p>Max can write a short summary of where you stand. That is part of Pro.</p>'; return; }
       body.classList.add('err');
       body.innerHTML = `Couldn't generate a summary just now: ${esc(String(e.message || '').replace(/\.+$/, ''))}. Try again in a little while.`;
     }
