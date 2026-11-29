@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Atrium Institute — Learn math &amp; English like you mean it</title>
-<meta name="description" content="Interactive math &amp; English tutoring for grades 6–12 and AP — 21 courses, 10,000+ practice questions, and Max, an AI tutor that explains every missed answer. Free for every student." />
+<title>Atrium Institute — Math and English that finally click</title>
+<meta name="description" content="Math and English courses for grades 6–12, from pre-algebra to AP, with free placement tests and Max, an AI tutor that explains the why, step by step. Free to start." />
 <link rel="canonical" href="https://atriuminstitute.ai/" />
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <meta name="author" content="Atrium Institute" />
@@ -23,8 +23,8 @@
 <!-- Open Graph -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Atrium Institute" />
-<meta property="og:title" content="Atrium Institute — Learn math &amp; English like you mean it" />
-<meta property="og:description" content="Interactive math &amp; English tutoring for grades 6–12 and AP — 21 courses, 10,000+ practice questions, and Max, an AI tutor that explains every missed answer. Free for every student." />
+<meta property="og:title" content="Atrium Institute — Math and English that finally click" />
+<meta property="og:description" content="Math and English courses for grades 6–12, from pre-algebra to AP, with free placement tests and Max, an AI tutor that explains the why, step by step. Free to start." />
 <meta property="og:url" content="https://atriuminstitute.ai/" />
 <meta property="og:image" content="https://atriuminstitute.ai/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -34,7 +34,7 @@
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Atrium Institute — Learn math &amp; English like you mean it" />
+<meta name="twitter:title" content="Atrium Institute — Math and English that finally click" />
 <meta name="twitter:description" content="Interactive math &amp; English tutoring for grades 6–12 and AP, with an AI tutor named Max. Free for every student." />
 <meta name="twitter:image" content="https://atriuminstitute.ai/og-image.png" />
 <meta name="twitter:image:alt" content="Atrium Institute — learn math and English like you mean it" />
@@ -285,159 +285,213 @@
   </div>
 </div>
 
-<!-- Public landing page (shown when not signed in) -->
-<div id="landing" class="landing hidden">
-  <section class="landing-hero">
-    <div class="landing-eyebrow">Interactive math &amp; English · grades 6–12 + AP</div>
-    <h1 class="landing-h1">Learn math and English<br><em>like you mean it.</em></h1>
-    <p class="landing-lede">21 courses, 150+ topics, 10,000+ practice questions, and an AI tutor named Max who actually teaches. Free for every student, everywhere.</p>
-    <div class="landing-cta-row" id="landingCtaSignedOut">
-      <button class="cta-primary" onclick="openAuth('signup')">Sign up free</button>
-      <button class="cta-secondary" onclick="openAuth('signin')">Sign in</button>
-      <button class="cta-link" onclick="showWhyAtrium()">Why Atrium →</button>
+<!-- Public landing page (shown when not signed in). Marketing page that
+     explains the product; the app itself starts after sign-up. Copy and
+     claims follow reports/Edtech landing page redesign.md: research is cited
+     for the methods only, never as Atrium's own results. Motion: landing.js. -->
+<div id="landing" class="landing lp hidden">
+
+  <!-- 1. Hero -->
+  <section class="landing-hero lp-hero" aria-labelledby="lpTitle">
+    <div class="lp-hero-text">
+      <h1 class="landing-h1 lp-h1" id="lpTitle">Math and English that finally <em>click.</em></h1>
+      <p class="landing-lede lp-lede">Real courses for grades 6 to 12, from pre-algebra to AP Calculus and AP Lit, with Max, an AI tutor who explains the why, one step at a time.</p>
+      <div class="landing-cta-row lp-cta-row" id="landingCtaSignedOut">
+        <button class="cta-primary" type="button" onclick="openAuth('signup')">Take the free placement test</button>
+        <a class="lp-textlink" href="#parents" data-lp-jump="parents">I'm a parent <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="landing-cta-sub lp-cta-sub" id="landingCtaSubSignedOut">Free. No credit card. Students under 13 need a parent's OK.</div>
+      <div class="landing-cta-row lp-cta-row hidden" id="landingCtaSignedIn">
+        <button class="cta-primary" type="button" onclick="goHome()">Continue learning <span aria-hidden="true">→</span></button>
+      </div>
     </div>
-    <div class="landing-cta-sub" id="landingCtaSubSignedOut">Free · email + 6-digit code, no passwords to remember</div>
-    <div class="landing-cta-row hidden" id="landingCtaSignedIn">
-      <button class="cta-primary" onclick="goHome()">Continue learning →</button>
+
+    <figure class="lp-chat lp-chat-hero" data-lp-chat aria-labelledby="lpChatCap">
+      <div class="lp-chat-head" aria-hidden="true">
+        <span class="lp-avatar">M</span>
+        <span><strong>Max</strong><span class="lp-chat-sub">Algebra 1 · Solving equations</span></span>
+      </div>
+      <div class="lp-chat-body" aria-hidden="true">
+        <div class="lp-msg lp-me">How do I solve 3x + 5 = 20? Just tell me x.</div>
+        <div class="lp-msg lp-max">Let's get x by itself so you see why it works. First, what undoes the + 5?</div>
+        <div class="lp-msg lp-me">Subtract 5 from both sides. So 3x = 15.</div>
+        <div class="lp-msg lp-max">Exactly. 3x means 3 times x. What undoes "times 3"?</div>
+        <div class="lp-msg lp-me">Divide by 3. x = 5!</div>
+        <div class="lp-msg lp-max">That's it. Check it: 3(5) + 5 = 20.</div>
+      </div>
+      <figcaption class="lp-chat-cap" id="lpChatCap">
+        <span>Example conversation. Real ones vary.</span>
+        <button type="button" class="lp-replay" data-lp-replay hidden>Replay</button>
+      </figcaption>
+      <div class="sr-only">Example conversation. Student: How do I solve 3x + 5 = 20? Just tell me x. Max: Let's get x by itself so you see why it works. First, what undoes the + 5? Student: Subtract 5 from both sides. So 3x = 15. Max: Exactly. 3x means 3 times x. What undoes times 3? Student: Divide by 3. x = 5. Max: That's it. Check it: 3 times 5 plus 5 is 20.</div>
+    </figure>
+  </section>
+
+  <!-- 2. Trust strip -->
+  <ul class="lp-strip reveal" aria-label="At a glance">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>Grades 6 to 12, math and English</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Explains the why, not just the answer</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg>Parent approval for under-13s</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>No ads. We never sell student data.</li>
+  </ul>
+
+  <!-- 3. How it works -->
+  <section class="lp-section lp-how" aria-labelledby="lpHowTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpHowTitle">Start where you are.</h2>
+    <ol class="lp-steps">
+      <li class="lp-step reveal" style="--i:0">
+        <span class="lp-step-num" aria-hidden="true">1</span>
+        <h3>Place</h3>
+        <p>A placement test, about 25 minutes, finds your starting course and unit. No timer, and you can stop and come back.</p>
+      </li>
+      <li class="lp-step reveal" style="--i:1">
+        <span class="lp-step-num" aria-hidden="true">2</span>
+        <h3>Learn</h3>
+        <p>Follow a real course, one skill at a time, with lessons and quizzes that grade themselves.</p>
+      </li>
+      <li class="lp-step reveal" style="--i:2">
+        <span class="lp-step-num" aria-hidden="true">3</span>
+        <h3>Get unstuck</h3>
+        <p>Ask Max about the exact question in front of you. He explains the idea, then walks you through it.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- 4. Courses -->
+  <section class="lp-section lp-courses" aria-labelledby="lpCoursesTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpCoursesTitle">Every course from 6th grade to AP.</h2>
+    <p class="landing-section-sub lp-sub reveal">Aligned to the Common Core, with AP and test prep built in.</p>
+    <div class="lp-tabs reveal" role="tablist" aria-label="Subjects">
+      <button type="button" role="tab" id="lpTabMath" aria-controls="lpPanelMath" aria-selected="true">Math</button>
+      <button type="button" role="tab" id="lpTabEng" aria-controls="lpPanelEng" aria-selected="false" tabindex="-1">English</button>
+      <button type="button" role="tab" id="lpTabPrep" aria-controls="lpPanelPrep" aria-selected="false" tabindex="-1">Test prep</button>
+    </div>
+    <div class="lp-panel" role="tabpanel" id="lpPanelMath" aria-labelledby="lpTabMath" tabindex="0">
+      <ul class="lp-chips">
+        <li>Grade 6 Math</li><li>Grade 7 Math</li><li>Grade 8 Math</li><li>Algebra I</li><li>Geometry</li><li>Algebra II</li>
+        <li>Integrated Math I, II, III</li><li>Pre-Calculus</li><li>AP Precalculus</li><li>AP Calculus AB</li><li>AP Calculus BC</li>
+        <li>AP Statistics</li><li>Multivariable Calculus</li><li>Financial Math</li><li>Foundations: fractions to integers</li>
+      </ul>
+    </div>
+    <div class="lp-panel" role="tabpanel" id="lpPanelEng" aria-labelledby="lpTabEng" tabindex="0" hidden>
+      <ul class="lp-chips">
+        <li>Grade 6 English</li><li>Grade 7 English</li><li>Grade 8 English</li><li>Grade 9 English</li>
+        <li>Grade 10 English</li><li>Grade 11 English</li><li>Grade 12 English</li><li>AP English Language</li>
+        <li>AP English Literature</li><li>Essay Writing Workshop</li><li>Grammar, Usage &amp; Mechanics</li><li>Book study guides</li>
+      </ul>
+    </div>
+    <div class="lp-panel" role="tabpanel" id="lpPanelPrep" aria-labelledby="lpTabPrep" tabindex="0" hidden>
+      <ul class="lp-chips">
+        <li>SAT Math</li><li>SAT Reading &amp; Writing</li><li>ACT Math</li><li>ACT English &amp; Reading</li>
+        <li>Algebra 1 end-of-course review</li><li>Geometry end-of-course review</li><li>English end-of-course review</li>
+      </ul>
     </div>
   </section>
 
-  <section class="landing-stats reveal">
-    <div class="stat"><div class="stat-num">21</div><div class="stat-label">courses</div></div>
-    <div class="stat"><div class="stat-num">150+</div><div class="stat-label">topics</div></div>
-    <div class="stat"><div class="stat-num">10K+</div><div class="stat-label">practice questions</div></div>
-    <div class="stat"><div class="stat-num">13</div><div class="stat-label">badges to earn</div></div>
-  </section>
-
-  <section class="landing-grade reveal">
-    <h2 class="landing-h2">Math by grade</h2>
-    <p class="landing-section-sub">Jump straight to the right course for where you are.</p>
-    <div class="grade-grid">
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('prealgebra');">
-        <div class="grade-num">6</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Pre-Algebra</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('prealgebra');">
-        <div class="grade-num">7</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Pre-Algebra</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('prealgebra');">
-        <div class="grade-num">8</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Pre-Algebra</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('algebra');">
-        <div class="grade-num">9</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Algebra 1</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('geometry');">
-        <div class="grade-num">10</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Geometry</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('algebra2');">
-        <div class="grade-num">11</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Algebra 2</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('precalc');">
-        <div class="grade-num">12</div>
-        <div class="grade-label">Grade</div>
-        <div class="grade-course">Pre-Calculus</div>
-        <div class="grade-arrow">→</div>
-      </button>
-      <button class="grade-card grade-card-ap" onclick="document.getElementById('landing').classList.add('hidden'); openCourse('calculus');">
-        <div class="grade-num">AP</div>
-        <div class="grade-label">Advanced</div>
-        <div class="grade-course">Calculus</div>
-        <div class="grade-arrow">→</div>
-      </button>
-    </div>
-    <div class="grade-cta">
-      <button class="cta-secondary" onclick="document.getElementById('landing').classList.add('hidden'); openAuth();">See all courses (math + English)</button>
+  <!-- 5. Max -->
+  <section class="landing-features lp-band lp-max" aria-labelledby="lpMaxTitle">
+    <div class="lp-split">
+      <div class="lp-split-text">
+        <h2 class="landing-h2 lp-h2 reveal" id="lpMaxTitle">Got one wrong? Max shows you why.</h2>
+        <p class="lp-sub reveal">Stuck on number 7 at 11pm? Max sees the exact question you're on, explains the idea behind it, and works a similar example with you.</p>
+        <ul class="lp-checks reveal">
+          <li>Reads your answer and finds where it went off track</li>
+          <li>Explains with steps and everyday examples, not just the result</li>
+          <li>Only teaches math and English, nothing else</li>
+        </ul>
+        <p class="lp-fine reveal">Max is an AI, not a person, and he can make mistakes. Check each step, and ask him to explain again if something looks off.</p>
+      </div>
+      <figure class="lp-review reveal" data-lp-review aria-labelledby="lpReviewCap">
+        <div class="lp-review-q" aria-hidden="true">
+          <div class="lp-review-label">Quiz · Inequalities</div>
+          <div class="lp-review-stem">Solve: −2x &gt; 8</div>
+          <div class="lp-review-row lp-wrong"><span>Your answer</span><strong>x &gt; −4</strong></div>
+          <div class="lp-review-row lp-right"><span>Correct</span><strong>x &lt; −4</strong></div>
+        </div>
+        <div class="lp-chat-body" aria-hidden="true">
+          <div class="lp-msg lp-max">Close. You divided by −2 correctly, but dividing by a negative <mark class="lp-mark">flips the inequality sign</mark>.</div>
+          <div class="lp-msg lp-max">Try it with a number: x = −5 works in −2x &gt; 8, since 10 &gt; 8. And −5 is less than −4.</div>
+        </div>
+        <figcaption class="lp-chat-cap" id="lpReviewCap"><span>Example mistake review.</span><button type="button" class="lp-replay" data-lp-replay hidden>Replay</button></figcaption>
+        <div class="sr-only">Example mistake review. Question: solve negative 2x greater than 8. The student answered x greater than negative 4; the correct answer is x less than negative 4. Max: Close. You divided by negative 2 correctly, but dividing by a negative flips the inequality sign. Try it with a number: x equals negative 5 works, since 10 is greater than 8, and negative 5 is less than negative 4.</div>
+      </figure>
     </div>
   </section>
 
-  <section class="landing-features reveal">
-    <h2 class="landing-h2">Why students stick with it</h2>
-    <div class="features-grid">
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 10h6M9 14h4"/></svg></div>
-        <h3>An AI tutor that actually teaches</h3>
-        <p>Max walks through every lesson in 5 steps, checks your understanding with a "explain it back" prompt, and stays available to answer follow-ups right inside the lesson.</p>
+  <!-- 6. Practice -->
+  <section class="lp-section lp-practice" aria-labelledby="lpPracticeTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpPracticeTitle">A little practice, every day.</h2>
+    <p class="landing-section-sub lp-sub reveal">A new problem of the day, flashcard decks for any topic, and a planner that spaces out your reviews.</p>
+    <div class="lp-practice-grid">
+      <div class="lp-card lp-pod reveal" style="--i:0">
+        <div class="lp-card-label">Try today's sample problem</div>
+        <p class="lp-pod-q" id="lpPodQ">A jacket costs $60 and is 25% off. What is the sale price?</p>
+        <div class="lp-pod-choices" role="group" aria-labelledby="lpPodQ">
+          <button type="button" data-lp-pod="0">$35</button>
+          <button type="button" data-lp-pod="1">$45</button>
+          <button type="button" data-lp-pod="0">$15</button>
+          <button type="button" data-lp-pod="0">$48</button>
+        </div>
+        <p class="lp-pod-feedback" id="lpPodFeedback" role="status" aria-live="polite"></p>
       </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg></div>
-        <h3>Complete curriculum, grades 6 to 12</h3>
-        <p>14 math courses from Pre-Algebra through Real Analysis, plus 7 grades of English Language Arts. Aligned to Common Core, with AP-level prep included.</p>
+      <div class="lp-card lp-flash reveal" style="--i:1">
+        <div class="lp-card-label">Flashcards</div>
+        <button type="button" class="lp-flip" data-lp-flip aria-pressed="false">
+          <span class="lp-flip-inner">
+            <span class="lp-flip-face lp-front"><span class="lp-flip-word">Simile</span><span class="lp-flip-hint">Tap to flip</span></span>
+            <span class="lp-flip-face lp-back">A comparison using "like" or "as": <em>"quiet as snow."</em></span>
+          </span>
+        </button>
       </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M9.5 2.5h5"/></svg></div>
-        <h3>Real study tools</h3>
-        <p>Pomodoro timer, spaced-repetition queue, adaptive question difficulty, goal-based study plans, and a hint ladder that nudges you forward without giving the answer.</p>
+    </div>
+    <p class="lp-research reveal">Built on decades of research showing that <a href="https://doi.org/10.1177/1529100612453266" target="_blank" rel="noopener">testing yourself and spacing out practice</a> work better than rereading.</p>
+  </section>
+
+  <!-- 7. Parents -->
+  <section class="landing-features lp-band lp-parents" id="parents" aria-labelledby="lpParentsTitle" tabindex="-1">
+    <div class="lp-split">
+      <div class="lp-split-text">
+        <h2 class="landing-h2 lp-h2 reveal" id="lpParentsTitle">For parents: see progress without hovering.</h2>
+        <p class="lp-sub reveal">Link your account to your child's and get a dashboard with what they studied, quiz results, the topics they're finding hard, and a weekly email summary.</p>
+        <ul class="lp-checks reveal">
+          <li>Under 13? Your child gets a link code. You create a parent account and approve theirs before they start.</li>
+          <li>You see progress, not private chats. Conversations with Max aren't stored.</li>
+          <li>Download or delete your child's data at any time.</li>
+        </ul>
       </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></div>
-        <h3>Auto-graded with real feedback</h3>
-        <p>Every quiz grades itself instantly. Get something wrong? Max explains why, walks through the correct approach, and drills you on similar problems.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c3.6 0 6-2.4 6-5.8 0-3.6-2.6-5.6-3.6-8.7-.3 2-1.5 3.3-2.9 3.9C11.8 7.4 10.2 5 8 3.5c.3 3.4-2 5.3-2 9.7C6 18.6 8.4 21 12 21z"/></svg></div>
-        <h3>Streaks &amp; achievements (the healthy kind)</h3>
-        <p>Build a daily-activity streak, earn 13 badges as you hit milestones, and check the weekly leaderboard. No shame messaging if you miss a day.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></div>
-        <h3>Daily Problem of the Day</h3>
-        <p>One problem every morning, matched to your grade and how you're actually doing. Solve it for 20 points. A two-minute habit that keeps your skills sharp.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.5-.3 4.1 1.4 4.5 4.4"/></svg></div>
-        <h3>Parents see real progress</h3>
-        <p>A dedicated parent dashboard shows weekly digests, weak topics, time on site, and quiz history for each linked child. No "homework done?" guesswork.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 5.6a5 5 0 0 0-7.1 0L12 6.9l-1.3-1.3a5 5 0 1 0-7.1 7.1L12 21l8.4-8.3a5 5 0 0 0 0-7.1z"/></svg></div>
-        <h3>Free for every student</h3>
-        <p>No ads. No upsells gating math content. No student data ever sold. Built on a mission: every kid deserves a tutor in their pocket.</p>
-      </div>
+      <figure class="lp-dash reveal" aria-label="Example parent dashboard with sample data">
+        <div class="lp-dash-head"><span class="lp-avatar lp-avatar-alt" aria-hidden="true">J</span><div><strong>Jordan</strong><span class="lp-chat-sub">Grade 8 · Example data</span></div></div>
+        <div class="lp-dash-stats">
+          <div><strong>6</strong><span>quizzes this week</span></div>
+          <div><strong>2h 40m</strong><span>time studying</span></div>
+        </div>
+        <div class="lp-bars">
+          <div class="lp-bar-row"><span>Ratios &amp; percent</span><div class="lp-bar"><i style="--v:.9"></i></div><b>90%</b></div>
+          <div class="lp-bar-row"><span>Linear equations</span><div class="lp-bar"><i style="--v:.72"></i></div><b>72%</b></div>
+          <div class="lp-bar-row lp-weak"><span>Exponents</span><div class="lp-bar"><i style="--v:.45"></i></div><b>45%</b></div>
+        </div>
+        <figcaption class="lp-chat-cap"><span>Example dashboard with made-up data.</span></figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="landing-how reveal">
-    <h2 class="landing-h2">How it works</h2>
-    <div class="how-grid">
-      <div class="how-step">
-        <div class="how-num">1</div>
-        <h3>Sign up free</h3>
-        <p>Just an email and a 6-digit code. No password, no card.</p>
-      </div>
-      <div class="how-step">
-        <div class="how-num">2</div>
-        <h3>Pick a course, start a quiz</h3>
-        <p>Choose from 21 courses spanning grades 6 to 12 plus AP. Each one is broken into bite-sized topics with practice sets.</p>
-      </div>
-      <div class="how-step">
-        <div class="how-num">3</div>
-        <h3>Get feedback, ask Max anything</h3>
-        <p>Quizzes auto-grade. Stuck on something? Open Max's chat — he's available 24/7.</p>
-      </div>
-    </div>
+  <!-- 8. Safety and privacy -->
+  <section class="lp-section lp-safety" aria-labelledby="lpSafetyTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpSafetyTitle">Built for kids, on purpose.</h2>
+    <ul class="lp-promises">
+      <li class="reveal" style="--i:0"><h3>An AI, and it says so</h3><p>Max is an AI, not a person, and he only teaches math and English.</p></li>
+      <li class="reveal" style="--i:1"><h3>Help when it matters</h3><p>If a student writes something that suggests they're in danger, Max stops tutoring and points them to people who can help, starting with the 988 Lifeline.</p></li>
+      <li class="reveal" style="--i:2"><h3>No ads, no selling</h3><p>No ads, no tracking pixels, and we never sell student data.</p></li>
+      <li class="reveal" style="--i:3"><h3>Not used to train AI</h3><p>Our AI provider's terms don't allow it to train its models on your child's messages.</p></li>
+      <li class="reveal" style="--i:4"><h3>Parents in control</h3><p>Under-13s need a parent's consent, and parents can download or delete their child's data anytime.</p></li>
+    </ul>
+    <p class="lp-links reveal"><a href="/ai-safety" onclick="showAiSafety(); return false;">How Max works</a><span aria-hidden="true">·</span><a href="/privacy" onclick="showPrivacy(); return false;">Privacy policy</a></p>
   </section>
 
-
-  <section class="landing-pricing reveal">
-    <h2 class="landing-h2">Pricing</h2>
-    <p class="landing-section-sub">A free tier covers the core. Upgrade to Pro for the AI tutor &amp; advanced tools.</p>
+  <!-- 9. Pricing (payments.js switches this card to "free for now" while the paywall is off) -->
+  <section class="landing-pricing lp-pricing reveal" aria-labelledby="lpPriceTitle">
+    <h2 class="landing-h2 lp-h2" id="lpPriceTitle">Pricing</h2>
+    <p class="landing-section-sub lp-sub">Every course is free to start. Pro adds Max and the extra study tools.</p>
     <div class="pricing-grid">
 
       <div class="pricing-card pricing-card-free">
@@ -445,10 +499,10 @@
         <div class="pricing-amount">$0</div>
         <div class="pricing-trial">No card · sign up with email</div>
         <ul class="pricing-list">
-          <li>✓ 7 of 14 math courses (Arithmetic → Pre-Calculus)</li>
-          <li>✓ All 7 English grades</li>
-          <li>✓ 2 quizzes or tests per day</li>
-          <li>✓ Auto-graded scoring + per-section feedback</li>
+          <li>✓ Every math and English course, grade 6 to AP</li>
+          <li>✓ Math and English placement tests</li>
+          <li>✓ Problem of the day and flashcards</li>
+          <li>✓ Quizzes that grade themselves, with feedback</li>
           <li>✓ Progress saved to your account</li>
         </ul>
         <button class="cta-secondary cta-full" onclick="openAuth('signup')">Sign up free</button>
@@ -467,10 +521,9 @@
 
         <ul class="pricing-list">
           <li>✓ Everything in Free, plus:</li>
-          <li><strong>All 14 math courses</strong> — Statistics, Linear Algebra, Diff Eq &amp; Real Analysis</li>
-          <li><strong>Unlimited</strong> quizzes &amp; tests</li>
-          <li><strong>Max</strong>, the AI tutor — unlimited chat &amp; lessons</li>
-          <li>Study Methods panel — Pomodoro, Active Recall, Spaced Rep</li>
+          <li><strong>Max</strong>, the AI tutor: chat and guided lessons</li>
+          <li><strong>Unlimited</strong> quizzes and tests</li>
+          <li>Study tools: Pomodoro timer, active recall, spaced review</li>
           <li>Final Exams for every course</li>
           <li>Walk-throughs after every missed quiz answer</li>
         </ul>
@@ -482,45 +535,54 @@
     </div>
   </section>
 
-  <section class="landing-faq reveal">
-    <h2 class="landing-h2">Common questions</h2>
+  <section class="landing-faq lp-faq" aria-labelledby="lpFaqTitle">
+    <h2 class="landing-h2 lp-h2 reveal" id="lpFaqTitle">Questions</h2>
     <div class="faq-list">
       <details class="faq-item">
-        <summary>Do I need to create an account?</summary>
-        <p>Yes, a free one. Just your email and a 6-digit code, with no password and no card.</p>
+        <summary>How is Max different from ChatGPT?</summary>
+        <p>Max is built into every lesson and quiz, so he sees the exact question you're on and your grade. He only teaches math and English, leads with the reasoning instead of a bare answer, and your conversations with him aren't stored.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Can Max make mistakes?</summary>
+        <p>Yes. Max is an AI and can be wrong. Check each step, ask him to explain a different way, and bring anything that still looks off to your teacher.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How does the placement test work?</summary>
+        <p>There's one for math (about 25 minutes) and one for English (about 30). There's no timer. Questions get harder or easier as you go, and you get a starting course and unit at the end. It's a starting point, not a label, and you can retake it later.</p>
+      </details>
+      <details class="faq-item">
+        <summary>What grades and courses are there?</summary>
+        <p>Math from grade 6 through AP Calculus BC and AP Statistics, English from grade 6 through AP Language and AP Literature, plus grammar, essay writing, and SAT and ACT prep.</p>
+      </details>
+      <details class="faq-item">
+        <summary>What can parents see?</summary>
+        <p>A linked parent sees courses studied, quiz results, time spent, topics to work on, and a weekly summary email. Conversations with Max aren't stored, so they aren't shown.</p>
       </details>
       <details class="faq-item">
         <summary>Is it really free?</summary>
-        <p>Yes — every quiz, test, lesson, and study tool. No ads, no upsells, no credit card.</p>
+        <p>Yes. Right now every course and Max are free for students, with no credit card. You'd only ever be charged if you chose a paid plan yourself.</p>
       </details>
       <details class="faq-item">
-        <summary>What grade levels does it cover?</summary>
-        <p>Math: arithmetic (grades 4–6) through college-level real analysis. English: grades 6–12. Most students between grades 6 and 12 are the sweet spot.</p>
+        <summary>Does it work on a phone? Does my progress sync?</summary>
+        <p>Yes to both. It works in any modern browser with nothing to install, and your progress is saved to your account.</p>
       </details>
       <details class="faq-item">
-        <summary>How is the AI tutor different from ChatGPT?</summary>
-        <p>Max is built into every quiz, lesson, and study tool — he sees the exact question you're working on, knows what subject and grade you're studying, and can explain a missed answer or walk you through a section without you copying anything around. He won't give answers during a graded quiz, only after.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Can I use Atrium on my phone?</summary>
-        <p>Yes. The site works in any modern mobile browser. No app to install.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Will my progress sync across devices?</summary>
-        <p>Right now progress is per-browser (saved locally on your device). Cross-device sync via sign-in is coming soon.</p>
-      </details>
-      <details class="faq-item">
-        <summary>What if I get stuck on a problem?</summary>
-        <p>Every quiz has a "Ask Max" button. After a missed answer he'll walk you through the correct approach with a worked example and a diagram if it helps.</p>
-      </details>
-      <details class="faq-item">
-        <summary>How do I report a bug or ask for a feature?</summary>
-        <p>Email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a> — we read everything.</p>
+        <summary>How do I get in touch?</summary>
+        <p>Email <a href="mailto:hello@atriuminstitute.ai">hello@atriuminstitute.ai</a>. We read everything.</p>
       </details>
     </div>
   </section>
 
+  <!-- Closing call to action -->
+  <section class="lp-final reveal" aria-labelledby="lpFinalTitle">
+    <h2 class="landing-h2 lp-h2" id="lpFinalTitle">Find your starting point.</h2>
+    <p class="lp-sub">Take the free placement test and start at the right level.</p>
+    <button class="cta-primary" type="button" onclick="openAuth('signup')">Take the free placement test</button>
+    <p class="lp-final-sub">Already have an account? <button type="button" class="lp-inline-btn" onclick="openAuth('signin')">Sign in</button></p>
+  </section>
+
 </div>
+
 
 <div id="onboard" class="onboard hidden"></div>
 
@@ -2812,6 +2874,7 @@
 <script src="/study.js"></script>
 <script src="/payments.js"></script>
 <script src="/reveal.js"></script>
+<script src="/landing.js"></script>
 <script src="/searchlink.js"></script>
 <script src="/accessibility.js"></script>
 <script src="/flashcards.js"></script>
