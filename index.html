@@ -201,8 +201,14 @@
       </div>
     </span>
     <button class="greeting hidden" id="greeting" title="Update profile"></button>
-    <button type="button" class="streak-chip hidden" id="streakChip" title="Your activity streak"><span id="streakChipCount">0</span></button>
-    <button type="button" class="points-chip hidden" id="pointsChip" title="Your total points — click to see breakdown"><span id="pointsChipCount">0</span></button>
+    <button type="button" class="streak-chip hidden" id="streakChip" title="Days in a row you've studied. Click for your achievements.">
+      <svg class="chip-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.2-1.2 5-2.7 6.6C7.8 10.7 6.5 12.4 6.5 15a5.5 5.5 0 0 0 11 0c0-2.3-1.1-4-2.3-5.3.1 1.6-.5 2.8-1.6 3.4.4-3.6-.6-7.6-1.6-10.6z"/></svg>
+      <span class="chip-text"><span id="streakChipCount">0</span><span class="chip-unit" id="streakChipUnit">-day streak</span></span>
+    </button>
+    <button type="button" class="points-chip hidden" id="pointsChip" title="Your total points. Click for the breakdown.">
+      <svg class="chip-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></svg>
+      <span class="chip-text"><span id="pointsChipCount">0</span><span class="chip-unit" id="pointsChipUnit"> points</span></span>
+    </button>
     <span class="cosmetic-badge hidden" id="cosmeticBadge" title="Your equipped badge" aria-hidden="true"></span>
     <div class="progress-pill hidden" id="progressPill">0/0 quizzes passed · 0%</div>
     <button class="nav-link hidden" id="navSignInBtn" type="button">Sign in</button>

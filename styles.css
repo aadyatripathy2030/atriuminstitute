@@ -8557,3 +8557,22 @@ html.js-reveal .lp-dash .lp-bar-row:nth-child(3) i { transition-delay: 400ms; }
 @media (max-width: 560px) { .st-grid { grid-template-columns: 1fr; } }
 /* "All study tools" link at the bottom of the dropdown. */
 .nav-menu-item.nav-menu-more .nmi-label { font-weight: 650; color: var(--accent-ink, #C8106A); }
+
+/* Streak and points chips: icon + number + label (no emoji). */
+.streak-chip, .points-chip { gap: 5px; white-space: nowrap; }
+.chip-ico { width: 15px; height: 15px; flex: 0 0 auto; fill: currentColor; }
+.streak-chip .chip-ico { color: #E8590C; }
+.points-chip .chip-ico { color: #D4A106; }
+.chip-unit { font-weight: 500; }
+/* Mid-size screens: the nav bar is tight, so the chips show icon + number
+   (the tooltip and aria-label still say what they are). The phone menu
+   (<= 720px) has room for the full labels. */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .chip-unit { display: none; }
+  /* "Hi, name" repeats what My Details shows; drop it so the bar fits. */
+  .nav-right .greeting { display: none !important; }
+}
+/* Tablet widths (721-1023px): the bar didn't fit even before the chip
+   labels; the search box gives way (the hamburger menu, <= 720px, has it). */
+@media (min-width: 721px) and (max-width: 1023px) { .nav-right .nav-search { display: none; } }
+@media (min-width: 721px) and (max-width: 800px) { .streak-chip, .points-chip { padding: 5px 8px; } }

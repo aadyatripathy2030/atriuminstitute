@@ -106,6 +106,7 @@
       const s = await fetchJSON('/api/me/streaks');
       if (s && s.current_streak > 0) {
         count.textContent = String(s.current_streak);
+        chip.setAttribute('aria-label', s.current_streak + '-day study streak. Open achievements.');
         show(chip);
       } else {
         hide(chip);
@@ -123,6 +124,9 @@
       const p = await fetchJSON('/api/me/points');
       const total = (p && p.all_time) || 0;
       count.textContent = String(total);
+      const unit = el('pointsChipUnit');
+      if (unit) unit.textContent = total === 1 ? ' point' : ' points';
+      chip.setAttribute('aria-label', total + (total === 1 ? ' point' : ' points') + '. Open achievements.');
       // Show even at 0 so new students know the chip exists and can click
       // through to the achievements page for the full breakdown.
       show(chip);
