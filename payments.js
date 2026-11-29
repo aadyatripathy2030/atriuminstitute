@@ -6,9 +6,9 @@
     monthly: { label: '$30', sub: '/month',
                trial: 'Billed monthly · cancel anytime · 14-day free trial',
                fine:  'After trial: $30/month. Cancel anytime.' },
-    yearly:  { label: '$300', sub: '/year',
-               trial: 'Just $25/month, billed annually · save $60 · cancel anytime · 14-day free trial',
-               fine:  'After trial: $300/year — that\'s $25/month. Cancel anytime.' },
+    yearly:  { label: '$199.99', sub: '/year',
+               trial: 'Just $16.67/month, billed annually · save 44% · cancel anytime · 14-day free trial',
+               fine:  'After trial: $199.99/year — that\'s $16.67/month. Cancel anytime.' },
   };
 
   // Summer promo copy, shown in place of the live prices while the paywall
@@ -16,9 +16,9 @@
   // the promo reads as a discount instead of as "this was always free".
   const SUMMER = {
     monthly: { trial: 'Free for now · no card required',
-               fine:  'Free for now. Later: $30/month or $300/year.' },
+               fine:  'Free for now. Later: $30/month or $199.99/year.' },
     yearly:  { trial: 'Free for now · no card required',
-               fine:  'Free for now. Later: $300/year (≈$25/mo).' },
+               fine:  'Free for now. Later: $199.99/year (≈$16.67/mo).' },
   };
 
   let selectedPlanCard = 'monthly';
@@ -191,16 +191,16 @@
   // the 14-day trial (the server decides the real trial length at checkout).
   function applyLaunchOffer() {
     PRICES.monthly.trial = 'Billed monthly · cancel anytime · first month free until Dec 31';
-    PRICES.yearly.trial = 'Just $25/month, billed annually · save $60 · first month free until Dec 31';
+    PRICES.yearly.trial = 'Just $16.67/month, billed annually · save 44% · first month free until Dec 31';
     PRICES.monthly.fine = 'After your free month: $30/month. Cancel anytime.';
-    PRICES.yearly.fine = 'After your free month: $300/year (≈$25/mo). Cancel anytime.';
+    PRICES.yearly.fine = 'After your free month: $199.99/year (≈$16.67/mo). Cancel anytime.';
     const badge = document.querySelector('.pricing-badge-pro');
     if (badge) badge.textContent = 'Pro · first month free';
     const sub = el('upgradeSub');
     if (sub) sub.textContent = 'Max the AI tutor and the other AI features are part of Pro. Start before Dec 31 and your first month is free.';
     ['pricingSubscribeBtn', 'upgradeSubscribeBtn'].forEach(id => { const b = el(id); if (b) b.textContent = 'Start your free month →'; });
     const fine = el('pricingFine');
-    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $300/year. Cancel before the free month ends and you pay nothing.';
+    if (fine) fine.textContent = 'Card required. First month free for anyone who starts before Dec 31, then $30/month or $199.99/year. Cancel before the free month ends and you pay nothing.';
     syncPricingCard();
     syncUpgradeModal();
   }
