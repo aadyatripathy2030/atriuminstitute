@@ -190,6 +190,9 @@ async function aiSpendBlock(userId, estUsd, isFree) {
 function noteAiSpend(entry) {
   if (!entry || !Number.isFinite(entry.costUsd) || entry.costUsd <= 0) return;
   rollAiDay();
+  // Owner-run prebuilds (no user behind them) don't use up the site-wide
+  // daily allowance meant for subscribers.
+  if (!entry.userId && !entry.triggeredBy) return;
   aiSpend.site += entry.costUsd;
   if (FREE_AI_INTENTS.has(entry.intent)) aiSpend.siteFree += entry.costUsd;
   const uid = entry.userId || entry.triggeredBy;
@@ -3479,6 +3482,15 @@ async function buildCurriculumJobList(opts) {
           bookTitle: u.unit_title,
           sectionTitle: l.lesson_title,
           sampleQuestions: [],
+          quiz: l.lesson_number ? {
+            courseId: full.id, lessonNumber: l.lesson_number,
+            meta: {
+              courseTitle: full.title, unitTitle: u.unit_title, lessonTitle: l.lesson_title,
+              learningObjective: l.learning_objective, keyConcepts: l.key_concepts,
+              keyVocabulary: l.key_vocabulary, ccssCode: l.ccss_code,
+              commonMisconceptions: l.common_misconceptions,
+            },
+          } : null,
           curriculumLesson: {
             learning_objective: l.learning_objective || null,
             key_concepts: l.key_concepts || null,
@@ -3589,23 +3601,29 @@ async function runPrebuildJob(jobs, opts) {
       const job = jobs[idx];
       prebuildState.lastSection = `${job.courseId} / ${job.bookId} / s${job.sectionIdx} (${job.sectionKind})`;
       try {
-        if (!opts.force) {
-          const cached = await db.getCachedLesson(job.courseId, job.bookId, job.sectionIdx, job.sectionKind);
-          // Increment only `skipped`; `done` is incremented in the
-          // finally block below. The previous code bumped `done` here
-          // AND in finally, producing a 200% progress reading.
-          if (cached) { prebuildState.skipped++; continue; }
+        // `done` is incremented once, in the finally block below.
+        const haveLesson = !opts.force && await db.getCachedLesson(job.courseId, job.bookId, job.sectionIdx, job.sectionKind);
+        let wrote = false;
+        if (!haveLesson) {
+          if (prebuildState.cancelled) return;
+          const result = await _generateWithRetry(job, 4);
+          // A cancel that landed mid-call: drop the result (the spend is
+          // already incurred, but the progress bar stops moving).
+          if (prebuildState.cancelled) return;
+          const safe = sanitizeLessonContent(result.content);
+          await db.saveCachedLesson(job.courseId, job.bookId, job.sectionIdx, job.sectionKind, safe, result.model);
+          wrote = true;
         }
-        if (prebuildState.cancelled) return;
-        const result = await _generateWithRetry(job, 4);
-        // If a cancel landed while the Anthropic call was in flight, throw
-        // away the result instead of paying the DB write and ticking the
-        // generated counter. The API spend is already incurred but at least
-        // the visible progress bar stops moving.
-        if (prebuildState.cancelled) return;
-        const safe = sanitizeLessonContent(result.content);
-        await db.saveCachedLesson(job.courseId, job.bookId, job.sectionIdx, job.sectionKind, safe, result.model);
-        prebuildState.generated++;
+        // Curriculum lessons also get their shared quiz written, so free
+        // students (who can't trigger AI) can take every quiz.
+        if (job.quiz && !prebuildState.cancelled
+            && (opts.force || !(await db.getCurriculumQuiz(job.quiz.courseId, job.quiz.lessonNumber)))) {
+          const q = await generateCurriculumQuiz(job.quiz.meta);
+          if (prebuildState.cancelled) return;
+          await db.saveCurriculumQuiz(job.quiz.courseId, job.quiz.lessonNumber, q.questions, q.model);
+          wrote = true;
+        }
+        if (wrote) prebuildState.generated++; else prebuildState.skipped++;
       } catch (e) {
         prebuildState.failed++;
         if (prebuildState.errors.length < 20) {
